@@ -49,11 +49,14 @@ struct ContentView: View {
                         part(memory.app, of: memory.total, .purple),
                         part(memory.wired, of: memory.total, .pink),
                         part(memory.compressed, of: memory.total, .orange),
+                        part(memory.other, of: memory.total, .gray),
                     ])
                 }
                 DetailRow(label: "Aplikacje", value: Format.memory(monitor.memory?.app), color: .purple)
                 DetailRow(label: "Rezydentna", value: Format.memory(monitor.memory?.wired), color: .pink)
                 DetailRow(label: "Skompresowana", value: Format.memory(monitor.memory?.compressed), color: .orange)
+                DetailRow(label: "Pozostała, głównie dla sprzętu", value: Format.memory(monitor.memory?.other), color: .gray)
+                DetailRow(label: "Pliki w cache", value: Format.memory(monitor.memory?.cached))
                 DetailRow(label: "Obciążenie pamięci", value: pressure.name)
                 DetailRow(label: "Razem w Macu", value: Format.memory(monitor.memory?.total))
             }

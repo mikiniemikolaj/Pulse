@@ -7,7 +7,8 @@ enum Format {
 
     static func memory(_ bytes: UInt64?) -> String {
         guard let bytes else { return "—" }
-        return number(Double(bytes) / 1_073_741_824) + " GB"
+        // Dwa miejsca po przecinku, tak jak w Monitorze aktywności.
+        return number(Double(bytes) / 1_073_741_824, decimals: 2) + " GB"
     }
 
     /// Dyski liczy się w GB po miliard bajtów, tak jak robi to Finder.
@@ -21,7 +22,7 @@ enum Format {
         return value >= 1_000_000 ? number(value / 1_000_000) + " MB/s" : number(value / 1_000) + " KB/s"
     }
 
-    static func number(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(1)))
+    static func number(_ value: Double, decimals: Int = 1) -> String {
+        value.formatted(.number.precision(.fractionLength(decimals)))
     }
 }

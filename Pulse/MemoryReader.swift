@@ -8,15 +8,20 @@ struct MemoryUsage: Equatable {
     }
 
     let total: UInt64
+    /// Cała pamięć minus wolna i minus pliki w cache, tak jak „Używana pamięć” w Monitorze aktywności.
+    /// To więcej niż suma części poniżej, bo zawiera też pamięć zarezerwowaną dla sprzętu.
+    let used: UInt64
     /// Pamięć zajęta przez aplikacje.
     let app: UInt64
     /// Pamięć rezydentna: system trzyma ją w RAM na stałe.
     let wired: UInt64
     /// Miejsce zajęte przez pamięć skompresowaną.
     let compressed: UInt64
+    /// Pliki w cache i pamięć, którą system może odzyskać w każdej chwili.
+    let cached: UInt64
     let pressure: Pressure?
 
-    var used: UInt64 { app + wired + compressed }
+    var other: UInt64 { used - min(used, app + wired + compressed) }
     var percent: Double { Double(used) / Double(total) * 100 }
 }
 
@@ -35,14 +40,19 @@ enum MemoryReader {
         guard result == KERN_SUCCESS else { return nil }
 
         let page = UInt64(getpagesize())
-        // Część pamięci aplikacji system może odzyskać w każdej chwili, więc nie liczymy jej jako użytej.
+        let total = ProcessInfo.processInfo.physicalMemory
         let anonymous = UInt64(stats.internal_page_count)
         let reclaimable = min(UInt64(stats.purgeable_count), anonymous)
+        let files = UInt64(stats.external_page_count)
+        // free_count zawiera też strony wczytane na zapas, które należą już do plików w cache.
+        let free = UInt64(stats.free_count) - min(UInt64(stats.speculative_count), UInt64(stats.free_count))
         return MemoryUsage(
-            total: ProcessInfo.processInfo.physicalMemory,
+            total: total,
+            used: total - min((free + files) * page, total),
             app: (anonymous - reclaimable) * page,
             wired: UInt64(stats.wire_count) * page,
             compressed: UInt64(stats.compressor_page_count) * page,
+            cached: (files + reclaimable) * page,
             pressure: pressure()
         )
     }
