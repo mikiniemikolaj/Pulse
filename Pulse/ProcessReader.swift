@@ -96,7 +96,7 @@ actor ProcessReader {
     }
 
     /// Zamienia zapis `top`, na przykład „533M”, na bajty.
-    private static func bytes(_ text: Substring) -> UInt64? {
+    static func bytes(_ text: Substring) -> UInt64? {
         let units: [Character: Double] = ["B": 1, "K": 1_024, "M": 1_048_576, "G": 1_073_741_824, "T": 1_099_511_627_776]
         // Przy zmianie wartości `top` potrafi dopisać na końcu plus albo minus.
         let text = text.trimmingCharacters(in: CharacterSet(charactersIn: "+-"))
@@ -105,7 +105,7 @@ actor ProcessReader {
     }
 
     /// Zamienia zapis „[dni-][godziny:]minuty:sekundy.setne” na sekundy.
-    private static func seconds(_ text: Substring) -> Double? {
+    static func seconds(_ text: Substring) -> Double? {
         let parts = text.split(separator: "-")
         guard let clock = parts.last else { return nil }
         var total = 0.0

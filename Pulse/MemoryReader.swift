@@ -25,7 +25,27 @@ struct MemoryUsage: Equatable {
     var percent: Double { Double(used) / Double(total) * 100 }
 }
 
-/// Czyta statystyki pamięci z jądra macOS i dzieli je tak jak Monitor aktywności.
+extension MemoryUsage {
+    /// Dzieli pamięć tak jak Monitor aktywności. `page` to rozmiar strony w bajtach.
+    init(stats: vm_statistics64, page: UInt64, total: UInt64, pressure: Pressure?) {
+        let anonymous = UInt64(stats.internal_page_count)
+        let reclaimable = min(UInt64(stats.purgeable_count), anonymous)
+        let files = UInt64(stats.external_page_count)
+        // free_count zawiera też strony wczytane na zapas, które należą już do plików w cache.
+        let free = UInt64(stats.free_count) - min(UInt64(stats.speculative_count), UInt64(stats.free_count))
+        self.init(
+            total: total,
+            used: total - min((free + files) * page, total),
+            app: (anonymous - reclaimable) * page,
+            wired: UInt64(stats.wire_count) * page,
+            compressed: UInt64(stats.compressor_page_count) * page,
+            cached: (files + reclaimable) * page,
+            pressure: pressure
+        )
+    }
+}
+
+/// Czyta statystyki pamięci z jądra macOS.
 enum MemoryReader {
     static func read() -> MemoryUsage? {
         var stats = vm_statistics64()
@@ -39,21 +59,8 @@ enum MemoryReader {
         }
         guard result == KERN_SUCCESS else { return nil }
 
-        let page = UInt64(getpagesize())
-        let total = ProcessInfo.processInfo.physicalMemory
-        let anonymous = UInt64(stats.internal_page_count)
-        let reclaimable = min(UInt64(stats.purgeable_count), anonymous)
-        let files = UInt64(stats.external_page_count)
-        // free_count zawiera też strony wczytane na zapas, które należą już do plików w cache.
-        let free = UInt64(stats.free_count) - min(UInt64(stats.speculative_count), UInt64(stats.free_count))
         return MemoryUsage(
-            total: total,
-            used: total - min((free + files) * page, total),
-            app: (anonymous - reclaimable) * page,
-            wired: UInt64(stats.wire_count) * page,
-            compressed: UInt64(stats.compressor_page_count) * page,
-            cached: (files + reclaimable) * page,
-            pressure: pressure()
+            stats: stats, page: UInt64(getpagesize()), total: ProcessInfo.processInfo.physicalMemory, pressure: pressure()
         )
     }
 

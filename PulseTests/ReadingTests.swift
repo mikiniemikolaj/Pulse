@@ -1,0 +1,103 @@
+import Darwin
+import Testing
+
+/// Takty rdzenia w kolejności jądra: aplikacje, system, bezczynność, nice.
+struct CPUTests {
+    @Test func liczyUżycieZRóżnicyTaktów() throws {
+        let usage = try #require(CPUUsage(from: [[100, 100, 100, 0], [0, 0, 0, 0]], to: [[130, 110, 150, 10], [0, 0, 100, 0]]))
+        #expect(usage.user == 20)
+        #expect(usage.system == 5)
+        #expect(usage.total == 25)
+        #expect(usage.cores == [50, 0])
+    }
+
+    @Test func przepełnionyLicznikNiePsujeWyniku() throws {
+        let usage = try #require(CPUUsage(from: [[.max - 9, 0, 0, 0]], to: [[40, 0, 50, 0]]))
+        #expect(usage.user == 50)
+    }
+
+    @Test func bezPoprzedniegoOdczytuNieMaWyniku() {
+        #expect(CPUUsage(from: [], to: [[1, 1, 1, 1]]) == nil)
+        #expect(CPUUsage(from: [[1, 1, 1, 1]], to: [[1, 1, 1, 1]]) == nil)
+    }
+}
+
+struct MemoryTests {
+    private func stats() -> vm_statistics64 {
+        var stats = vm_statistics64()
+        stats.free_count = 100
+        stats.speculative_count = 20
+        stats.external_page_count = 200
+        stats.internal_page_count = 400
+        stats.purgeable_count = 50
+        stats.wire_count = 150
+        stats.compressor_page_count = 100
+        return stats
+    }
+
+    @Test func dzieliPamięćJakMonitorAktywności() {
+        let memory = MemoryUsage(stats: stats(), page: 10, total: 10_000, pressure: .normal)
+        #expect(memory.used == 7_200) // 10000 − (100 − 20 + 200) · 10
+        #expect(memory.app == 3_500)
+        #expect(memory.wired == 1_500)
+        #expect(memory.compressed == 1_000)
+        #expect(memory.cached == 2_500)
+        #expect(memory.other == 1_200)
+        #expect(memory.percent == 72)
+    }
+
+    @Test func niespójneLicznikiNieSchodząPoniżejZera() {
+        var stats = stats()
+        stats.speculative_count = 500
+        stats.purgeable_count = 900
+        let memory = MemoryUsage(stats: stats, page: 10, total: 1_000, pressure: nil)
+        #expect(memory.used == 0)
+        #expect(memory.app == 0)
+        #expect(memory.other == 0)
+    }
+}
+
+struct NetworkTests {
+    @Test func liczyPrędkośćZeWszystkichInterfejsów() {
+        let usage = NetworkUsage(
+            from: ["en0": .init(received: 1_000, sent: 100), "en1": .init(received: 0, sent: 0)],
+            to: ["en0": .init(received: 5_000, sent: 300), "en1": .init(received: 2_000, sent: 0)],
+            seconds: 2
+        )
+        #expect(usage == NetworkUsage(download: 3_000, upload: 100))
+    }
+
+    @Test func pomijaNowyInterfejsIWyzerowanyLicznik() {
+        let usage = NetworkUsage(
+            from: ["en0": .init(received: 9_000, sent: 9_000)],
+            to: ["en0": .init(received: 10, sent: 10), "en5": .init(received: 7_000, sent: 7_000)],
+            seconds: 1
+        )
+        #expect(usage == NetworkUsage(download: 0, upload: 0))
+    }
+}
+
+struct DiskTests {
+    @Test func zajęteToWszystkoPozaDostępnym() {
+        #expect(DiskUsage(total: 245, available: 35, free: 20).used == 210)
+        #expect(DiskUsage(total: 10, available: 12, free: 10).used == 0)
+    }
+}
+
+struct ProcessTests {
+    @Test(arguments: [("0:01.50", 1.5), ("12:34.00", 754), ("1:02:03.25", 3_723.25), ("2-01:00:00", 176_400)])
+    func czytaCzasZPs(text: String, seconds: Double) {
+        #expect(ProcessReader.seconds(text[...]) == seconds)
+    }
+
+    @Test(arguments: [("0B", 0), ("912K", 933_888), ("533M", 558_891_008), ("533M+", 558_891_008), ("2G-", 2_147_483_648)])
+    func czytaPamięćZTop(text: String, bytes: UInt64) {
+        #expect(ProcessReader.bytes(text[...]) == bytes)
+    }
+
+    @Test func odrzucaNieznanyZapis() {
+        #expect(ProcessReader.seconds("abc") == nil)
+        #expect(ProcessReader.bytes("N/A") == nil)
+        #expect(ProcessReader.bytes("") == nil)
+    }
+}

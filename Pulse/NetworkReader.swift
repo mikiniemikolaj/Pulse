@@ -6,15 +6,30 @@ struct NetworkUsage: Equatable {
     let upload: Double
 }
 
+struct NetworkCounters {
+    let received: UInt64
+    let sent: UInt64
+}
+
+extension NetworkUsage {
+    /// Liczy prędkość z liczników każdego interfejsu w dwóch chwilach.
+    init(from previous: [String: NetworkCounters], to current: [String: NetworkCounters], seconds: Double) {
+        var received: UInt64 = 0
+        var sent: UInt64 = 0
+        for (name, new) in current {
+            // Nowy interfejs albo wyzerowany licznik liczymy dopiero od następnego odczytu.
+            guard let old = previous[name], new.received >= old.received, new.sent >= old.sent else { continue }
+            received += new.received - old.received
+            sent += new.sent - old.sent
+        }
+        self.init(download: Double(received) / seconds, upload: Double(sent) / seconds)
+    }
+}
+
 /// Liczy prędkość z liczników bajtów, które jądro prowadzi dla każdego interfejsu.
 /// Bierze tylko interfejsy fizyczne (Wi-Fi, Ethernet, telefon po USB), bo ruch VPN i tak przez nie przechodzi.
 final class NetworkReader {
-    private struct Counters {
-        let received: UInt64
-        let sent: UInt64
-    }
-
-    private var previous: [String: Counters] = [:]
+    private var previous: [String: NetworkCounters] = [:]
     private var previousTime: ContinuousClock.Instant?
 
     /// Pierwszy odczyt zwraca nil, bo prędkość to różnica między dwoma odczytami.
@@ -28,24 +43,15 @@ final class NetworkReader {
         guard let previousTime else { return nil }
         let seconds = (now - previousTime) / .seconds(1)
         guard seconds > 0 else { return nil }
-
-        var received: UInt64 = 0
-        var sent: UInt64 = 0
-        for (name, new) in current {
-            // Nowy interfejs albo wyzerowany licznik liczymy dopiero od następnego odczytu.
-            guard let old = previous[name], new.received >= old.received, new.sent >= old.sent else { continue }
-            received += new.received - old.received
-            sent += new.sent - old.sent
-        }
-        return NetworkUsage(download: Double(received) / seconds, upload: Double(sent) / seconds)
+        return NetworkUsage(from: previous, to: current, seconds: seconds)
     }
 
-    private func counters() -> [String: Counters]? {
+    private func counters() -> [String: NetworkCounters]? {
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0 else { return nil }
         defer { freeifaddrs(list) }
 
-        var result: [String: Counters] = [:]
+        var result: [String: NetworkCounters] = [:]
         var cursor = list
         while let entry = cursor?.pointee {
             cursor = entry.ifa_next
@@ -58,7 +64,7 @@ final class NetworkReader {
             var data = ifmibdata()
             var size = MemoryLayout<ifmibdata>.size
             guard sysctl(&mib, u_int(mib.count), &data, &size, nil, 0) == 0 else { continue }
-            result[name] = Counters(received: data.ifmd_data.ifi_ibytes, sent: data.ifmd_data.ifi_obytes)
+            result[name] = NetworkCounters(received: data.ifmd_data.ifi_ibytes, sent: data.ifmd_data.ifi_obytes)
         }
         return result
     }

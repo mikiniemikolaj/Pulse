@@ -9,15 +9,9 @@ struct CPUUsage: Equatable {
     var total: Double { user + system }
 }
 
-/// Czyta liczniki taktów każdego rdzenia prosto z jądra macOS.
-/// Liczniki tylko rosną, więc użycie to różnica między dwoma odczytami.
-/// Dlatego pierwszy odczyt zwraca nil zamiast zmyślonego zera.
-final class CPUReader {
-    private var previous: [[UInt32]] = []
-
-    func read() -> CPUUsage? {
-        guard let current = ticks() else { return nil }
-        defer { previous = current }
+extension CPUUsage {
+    /// Liczy użycie z taktów każdego rdzenia w dwóch chwilach; nil, gdy nie ma czego porównać.
+    init?(from previous: [[UInt32]], to current: [[UInt32]]) {
         guard current.count == previous.count else { return nil }
 
         var user = 0.0, system = 0.0, all = 0.0
@@ -33,7 +27,20 @@ final class CPUReader {
             all += coreAll
         }
         guard all > 0 else { return nil }
-        return CPUUsage(user: user / all * 100, system: system / all * 100, cores: cores)
+        self.init(user: user / all * 100, system: system / all * 100, cores: cores)
+    }
+}
+
+/// Czyta liczniki taktów każdego rdzenia prosto z jądra macOS.
+/// Liczniki tylko rosną, więc użycie to różnica między dwoma odczytami.
+/// Dlatego pierwszy odczyt zwraca nil zamiast zmyślonego zera.
+final class CPUReader {
+    private var previous: [[UInt32]] = []
+
+    func read() -> CPUUsage? {
+        guard let current = ticks() else { return nil }
+        defer { previous = current }
+        return CPUUsage(from: previous, to: current)
     }
 
     private func ticks() -> [[UInt32]]? {
