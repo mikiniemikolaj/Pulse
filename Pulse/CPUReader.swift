@@ -4,41 +4,53 @@ struct CPUUsage: Equatable {
     /// Procent czasu zajęty przez aplikacje i przez system, liczony ze wszystkich rdzeni.
     let user: Double
     let system: Double
+    /// Zajętość każdego rdzenia, 0–100.
+    let cores: [Double]
     var total: Double { user + system }
 }
 
-/// Czyta liczniki taktów procesora prosto z jądra macOS.
+/// Czyta liczniki taktów każdego rdzenia prosto z jądra macOS.
 /// Liczniki tylko rosną, więc użycie to różnica między dwoma odczytami.
 /// Dlatego pierwszy odczyt zwraca nil zamiast zmyślonego zera.
 final class CPUReader {
-    private var previous: [UInt32]?
+    private var previous: [[UInt32]] = []
 
     func read() -> CPUUsage? {
         guard let current = ticks() else { return nil }
         defer { previous = current }
-        guard let previous else { return nil }
+        guard current.count == previous.count else { return nil }
 
-        // Liczniki są 32-bitowe i co jakiś czas zaczynają od zera; &- liczy wtedy poprawną różnicę.
-        let delta = zip(current, previous).map { Double($0 &- $1) }
-        let all = delta.reduce(0, +)
+        var user = 0.0, system = 0.0, all = 0.0
+        var cores: [Double] = []
+        for (new, old) in zip(current, previous) {
+            // Liczniki są 32-bitowe i co jakiś czas zaczynają od zera; &- liczy wtedy poprawną różnicę.
+            let delta = zip(new, old).map { Double($0 &- $1) }
+            let coreAll = delta.reduce(0, +)
+            let coreIdle = delta[Int(CPU_STATE_IDLE)]
+            cores.append(coreAll > 0 ? (coreAll - coreIdle) / coreAll * 100 : 0)
+            user += delta[Int(CPU_STATE_USER)] + delta[Int(CPU_STATE_NICE)]
+            system += delta[Int(CPU_STATE_SYSTEM)]
+            all += coreAll
+        }
         guard all > 0 else { return nil }
-        let user = delta[Int(CPU_STATE_USER)] + delta[Int(CPU_STATE_NICE)]
-        let system = delta[Int(CPU_STATE_SYSTEM)]
-        return CPUUsage(user: user / all * 100, system: system / all * 100)
+        return CPUUsage(user: user / all * 100, system: system / all * 100, cores: cores)
     }
 
-    private func ticks() -> [UInt32]? {
-        var info = host_cpu_load_info()
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.stride / MemoryLayout<integer_t>.stride)
+    private func ticks() -> [[UInt32]]? {
+        var coreCount: natural_t = 0
+        var info: processor_info_array_t?
+        var infoCount: mach_msg_type_number_t = 0
         let host = mach_host_self()
         defer { mach_port_deallocate(mach_task_self_, host) }
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
-            }
+        guard host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &coreCount, &info, &infoCount) == KERN_SUCCESS,
+              let info else { return nil }
+        defer {
+            let size = vm_size_t(infoCount) * vm_size_t(MemoryLayout<integer_t>.stride)
+            vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: info)), size)
         }
-        guard result == KERN_SUCCESS else { return nil }
-        let t = info.cpu_ticks
-        return [t.0, t.1, t.2, t.3]
+        let states = Int(CPU_STATE_MAX)
+        return (0..<Int(coreCount)).map { core in
+            (0..<states).map { UInt32(bitPattern: info[core * states + $0]) }
+        }
     }
 }

@@ -12,9 +12,16 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            card(.cpu, "Procesor", icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total)) {
-                LineChart(points: monitor.cpuHistory, maximum: 100, color: .blue)
+            card(
+                .cpu, "Procesor", icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total),
+                valueColor: .load(monitor.cpu?.total ?? 0, normal: .primary)
+            ) {
+                LineChart(points: monitor.cpuHistory, maximum: 100, color: .load(monitor.cpu?.total ?? 0, normal: .blue))
                     .frame(height: 52)
+                if let cores = monitor.cpu?.cores {
+                    CoreBars(loads: cores)
+                        .frame(height: 32)
+                }
                 DetailRow(label: "Aplikacje", value: Format.percent(monitor.cpu?.user))
                 DetailRow(label: "System", value: Format.percent(monitor.cpu?.system))
                 Divider()
@@ -31,7 +38,10 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            card(.memory, "Pamięć RAM", icon: "memorychip", color: .purple, value: Format.memory(monitor.memory?.used)) {
+            card(
+                .memory, "Pamięć RAM", icon: "memorychip", color: .purple, value: Format.memory(monitor.memory?.used),
+                valueColor: pressure.color
+            ) {
                 if let memory = monitor.memory {
                     SegmentBar(parts: [
                         part(memory.app, of: memory.total, .purple),
@@ -42,13 +52,17 @@ struct ContentView: View {
                 DetailRow(label: "Aplikacje", value: Format.memory(monitor.memory?.app), color: .purple)
                 DetailRow(label: "Rezydentna", value: Format.memory(monitor.memory?.wired), color: .pink)
                 DetailRow(label: "Skompresowana", value: Format.memory(monitor.memory?.compressed), color: .orange)
+                DetailRow(label: "Obciążenie pamięci", value: pressure.name)
                 DetailRow(label: "Razem w Macu", value: Format.memory(monitor.memory?.total))
             }
-            card(.disk, "Dysk", icon: "internaldrive", color: .teal, value: "\(Format.disk(monitor.disk?.available)) wolne") {
+            card(
+                .disk, "Dysk", icon: "internaldrive", color: .teal, value: "\(Format.disk(monitor.disk?.available)) wolne",
+                valueColor: diskIsFull ? .red : .primary
+            ) {
                 if let disk = monitor.disk {
-                    SegmentBar(parts: [part(disk.used, of: disk.total, .teal)])
+                    SegmentBar(parts: [part(disk.used, of: disk.total, diskIsFull ? .red : .teal)])
                 }
-                DetailRow(label: "Zajęte", value: Format.disk(monitor.disk?.used), color: .teal)
+                DetailRow(label: "Zajęte", value: Format.disk(monitor.disk?.used), color: diskIsFull ? .red : .teal)
                 DetailRow(label: "Fizycznie wolne", value: Format.disk(monitor.disk?.free))
                 DetailRow(label: "Pojemność", value: Format.disk(monitor.disk?.total))
             }
@@ -61,8 +75,12 @@ struct ContentView: View {
                     .frame(height: 38)
             }
             if let battery = monitor.battery {
-                card(.battery, "Bateria", icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent", color: .orange, value: "\(battery.percent)%") {
-                    SegmentBar(parts: [.init(fraction: Double(battery.percent) / 100, color: .orange)])
+                let isLow = battery.percent <= 20 && !battery.isPluggedIn
+                card(
+                    .battery, "Bateria", icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
+                    color: isLow ? .red : .orange, value: "\(battery.percent)%", valueColor: isLow ? .red : .primary
+                ) {
+                    SegmentBar(parts: [.init(fraction: Double(battery.percent) / 100, color: isLow ? .red : .orange)])
                     DetailRow(label: "Stan", value: battery.isCharging ? "ładowanie" : battery.isPluggedIn ? "zasilacz" : "na baterii")
                     if let minutes = battery.minutesLeft {
                         DetailRow(label: battery.isCharging ? "Do pełna" : "Pozostało", value: "\(minutes / 60) h \(minutes % 60) min")
@@ -89,16 +107,31 @@ struct ContentView: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
+    private var pressure: (name: String, color: Color) {
+        switch monitor.memory?.pressure {
+        case .normal: ("w normie", .primary)
+        case .warning: ("podwyższone", .orange)
+        case .critical: ("krytyczne", .red)
+        case nil: ("—", .primary)
+        }
+    }
+
+    /// Mniej niż 10% dostępnego miejsca.
+    private var diskIsFull: Bool {
+        guard let disk = monitor.disk else { return false }
+        return Double(disk.available) < Double(disk.total) * 0.1
+    }
+
     private func part(_ value: UInt64, of total: UInt64, _ color: Color) -> SegmentBar.Part {
         .init(fraction: Double(value) / Double(total), color: color)
     }
 
     private func card(
-        _ section: Section, _ title: String, icon: String, color: Color, value: String,
+        _ section: Section, _ title: String, icon: String, color: Color, value: String, valueColor: Color = .primary,
         @ViewBuilder details: () -> some View
     ) -> some View {
         ExpandableCard(
-            title: title, icon: icon, color: color, value: value,
+            title: title, icon: icon, color: color, value: value, valueColor: valueColor,
             isOpen: openSection == section,
             toggle: { openSection = openSection == section ? nil : section }
         ) {

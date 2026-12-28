@@ -40,6 +40,35 @@ struct LineChart: View {
     }
 }
 
+/// Po jednym słupku na każdy rdzeń procesora.
+struct CoreBars: View {
+    let loads: [Double]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(loads.indices, id: \.self) { index in
+                GeometryReader { geometry in
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.load(loads[index], normal: .blue).gradient)
+                        .frame(height: max(2, geometry.size.height * loads[index] / 100))
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+                .background(.primary.opacity(0.07), in: .rect(cornerRadius: 3))
+                .help("Rdzeń \(index + 1): \(Format.percent(loads[index]))")
+            }
+        }
+        .animation(.smooth(duration: 0.6), value: loads)
+        .accessibilityHidden(true)
+    }
+}
+
+extension Color {
+    /// Od 75% pomarańczowy, od 90% czerwony.
+    static func load(_ percent: Double, normal: Color) -> Color {
+        percent >= 90 ? .red : percent >= 75 ? .orange : normal
+    }
+}
+
 /// Pasek podzielony na kolorowe części; reszta paska to wolne miejsce.
 struct SegmentBar: View {
     struct Part {

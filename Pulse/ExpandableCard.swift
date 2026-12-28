@@ -6,6 +6,7 @@ struct ExpandableCard<Details: View>: View {
     let icon: String
     let color: Color
     let value: String
+    let valueColor: Color
     let isOpen: Bool
     let toggle: () -> Void
     @ViewBuilder let details: Details
@@ -55,6 +56,7 @@ struct ExpandableCard<Details: View>: View {
             Text(value)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
+                .foregroundStyle(valueColor)
                 .contentTransition(.numericText())
                 .animation(.smooth(duration: 0.4), value: value)
             Image(systemName: "chevron.right")

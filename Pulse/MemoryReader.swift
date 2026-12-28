@@ -2,6 +2,11 @@ import Darwin
 import Foundation
 
 struct MemoryUsage: Equatable {
+    /// Poziom obciążenia pamięci według macOS, ten sam, od którego zależy kolor wykresu w Monitorze aktywności.
+    enum Pressure: Int32 {
+        case normal = 1, warning = 2, critical = 4
+    }
+
     let total: UInt64
     /// Pamięć zajęta przez aplikacje.
     let app: UInt64
@@ -9,6 +14,7 @@ struct MemoryUsage: Equatable {
     let wired: UInt64
     /// Miejsce zajęte przez pamięć skompresowaną.
     let compressed: UInt64
+    let pressure: Pressure?
 
     var used: UInt64 { app + wired + compressed }
     var percent: Double { Double(used) / Double(total) * 100 }
@@ -36,7 +42,15 @@ enum MemoryReader {
             total: ProcessInfo.processInfo.physicalMemory,
             app: (anonymous - reclaimable) * page,
             wired: UInt64(stats.wire_count) * page,
-            compressed: UInt64(stats.compressor_page_count) * page
+            compressed: UInt64(stats.compressor_page_count) * page,
+            pressure: pressure()
         )
+    }
+
+    private static func pressure() -> MemoryUsage.Pressure? {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 else { return nil }
+        return .init(rawValue: level)
     }
 }
