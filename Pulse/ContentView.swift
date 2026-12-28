@@ -4,6 +4,7 @@ struct ContentView: View {
     @State private var cpuReader = CPUReader()
     @State private var cpu: CPUUsage?
     @State private var memory: MemoryUsage?
+    @State private var disk: DiskUsage?
 
     var body: some View {
         VStack(spacing: 28) {
@@ -17,6 +18,11 @@ struct ContentView: View {
                 value: gigabytes(memory?.used),
                 details: "aplikacje \(gigabytes(memory?.app)) · rezydentna \(gigabytes(memory?.wired)) · skompresowana \(gigabytes(memory?.compressed))"
             )
+            StatView(
+                title: "Dysk", icon: "internaldrive",
+                value: diskSize(disk?.available),
+                details: "dostępne z \(diskSize(disk?.total)) · zajęte \(diskSize(disk?.used)) · fizycznie wolne \(diskSize(disk?.free))"
+            )
         }
         .padding(30)
         .frame(minWidth: 440)
@@ -25,6 +31,13 @@ struct ContentView: View {
                 cpu = cpuReader.read()
                 memory = MemoryReader.read()
                 try? await Task.sleep(for: .seconds(2))
+            }
+        }
+        .task {
+            // Miejsce na dysku zmienia się wolno, więc wystarczy rzadszy odczyt.
+            while !Task.isCancelled {
+                disk = DiskReader.read()
+                try? await Task.sleep(for: .seconds(10))
             }
         }
     }
@@ -36,6 +49,12 @@ struct ContentView: View {
     private func gigabytes(_ bytes: UInt64?) -> String {
         guard let bytes else { return "—" }
         return (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(2))) + " GB"
+    }
+
+    /// Dyski liczy się w GB po miliard bajtów, tak jak robi to Finder.
+    private func diskSize(_ bytes: UInt64?) -> String {
+        guard let bytes else { return "—" }
+        return (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(1))) + " GB"
     }
 }
 
