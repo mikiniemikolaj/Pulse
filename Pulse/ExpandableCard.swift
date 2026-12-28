@@ -57,8 +57,9 @@ struct ExpandableCard<Details: View>: View {
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
-                .contentTransition(.numericText())
-                .animation(.smooth(duration: 0.4), value: value)
+                // Przenikanie zamiast przewijania cyfr, które zabierało około połowy czasu procesora zużywanego przez Pulse.
+                .contentTransition(.opacity)
+                .animation(.easeOut(duration: 0.2), value: value)
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.tertiary)

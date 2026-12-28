@@ -46,24 +46,27 @@ final class Monitor {
         ]
         guard panelOpen else { return }
 
-        processes = nil
         memoryProcesses = nil
-        let processReader = ProcessReader()
-        tasks.append(every(max(2, interval)) { monitor in
-            var top = await processReader.top(5)
-            if top == nil {
-                // Drugi odczyt od razu po pierwszym, żeby przy rzadkim odświeżaniu lista nie kazała na siebie czekać.
-                try? await Task.sleep(for: .seconds(2))
-                top = await processReader.top(5)
-            }
-            guard let top, !Task.isCancelled else { return }
-            monitor.processes = top
-        })
         if batteryCapacity == nil {
             tasks.append(Task { [weak self] in
                 let capacity = await BatteryReader.maximumCapacity()
                 self?.batteryCapacity = capacity
             })
+        }
+    }
+
+    /// Działa tylko przy rozwiniętej karcie procesora, bo gdzie indziej tej listy nie widać.
+    func watchProcesses() async {
+        processes = nil
+        let reader = ProcessReader()
+        _ = await reader.top(5)
+        // Pierwszy wynik zawsze po 2 sekundach, żeby przy rzadkim odświeżaniu lista nie kazała na siebie czekać.
+        var pause = 2
+        while true {
+            try? await Task.sleep(for: .seconds(pause))
+            guard !Task.isCancelled else { return }
+            if let top = await reader.top(5), !Task.isCancelled { processes = top }
+            pause = max(2, settings.interval)
         }
     }
 

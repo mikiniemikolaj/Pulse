@@ -102,7 +102,11 @@ struct ContentView: View {
         .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
         .panelTransition(isShown: panel.isShown)
         .task(id: openSection) {
-            if openSection == .memory { await monitor.watchMemoryProcesses() }
+            switch openSection {
+            case .cpu: await monitor.watchProcesses()
+            case .memory: await monitor.watchMemoryProcesses()
+            default: break
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 6)
