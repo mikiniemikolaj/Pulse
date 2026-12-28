@@ -2,22 +2,15 @@ import Darwin
 import Foundation
 
 struct MemoryUsage: Equatable {
-    /// Poziom obciążenia pamięci według macOS, ten sam, od którego zależy kolor wykresu w Monitorze aktywności.
     enum Pressure: Int32 {
         case normal = 1, warning = 2, critical = 4
     }
 
     let total: UInt64
-    /// Cała pamięć minus wolna i minus pliki w cache, tak jak „Używana pamięć” w Monitorze aktywności.
-    /// To więcej niż suma części poniżej, bo zawiera też pamięć zarezerwowaną dla sprzętu.
     let used: UInt64
-    /// Pamięć zajęta przez aplikacje.
     let app: UInt64
-    /// Pamięć rezydentna: system trzyma ją w RAM na stałe.
     let wired: UInt64
-    /// Miejsce zajęte przez pamięć skompresowaną.
     let compressed: UInt64
-    /// Pliki w cache i pamięć, którą system może odzyskać w każdej chwili.
     let cached: UInt64
     let pressure: Pressure?
 
@@ -26,12 +19,10 @@ struct MemoryUsage: Equatable {
 }
 
 extension MemoryUsage {
-    /// Dzieli pamięć tak jak Monitor aktywności. `page` to rozmiar strony w bajtach.
     init(stats: vm_statistics64, page: UInt64, total: UInt64, pressure: Pressure?) {
         let anonymous = UInt64(stats.internal_page_count)
         let reclaimable = min(UInt64(stats.purgeable_count), anonymous)
         let files = UInt64(stats.external_page_count)
-        // free_count zawiera też strony wczytane na zapas, które należą już do plików w cache.
         let free = UInt64(stats.free_count) - min(UInt64(stats.speculative_count), UInt64(stats.free_count))
         self.init(
             total: total,
@@ -45,7 +36,6 @@ extension MemoryUsage {
     }
 }
 
-/// Czyta statystyki pamięci z jądra macOS.
 enum MemoryReader {
     static func read() -> MemoryUsage? {
         var stats = vm_statistics64()

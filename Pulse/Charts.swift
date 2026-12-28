@@ -5,13 +5,10 @@ struct ChartPoint: Equatable {
     let value: Double
 }
 
-/// Wykres ostatnich dwóch minut. Punkty leżą tam, gdzie wypadł pomiar, także gdy odstępy są nierówne.
-/// Po najechaniu myszką pokazuje wartość najbliższego pomiaru i to, kiedy był zrobiony.
 struct LineChart: View {
     static let span: TimeInterval = 120
 
     let points: [ChartPoint]
-    /// Górna granica skali; nil dopasowuje ją do największej wartości.
     var maximum: Double?
     let color: Color
     let format: (Double) -> String
@@ -64,10 +61,8 @@ struct LineChart: View {
     private func readout(at pointerX: CGFloat, in size: CGSize) -> some View {
         let positions = positions(in: size)
         let nearest = positions.indices.min { abs(positions[$0].x - pointerX) < abs(positions[$1].x - pointerX) }
-        // Z dala od linii, na przykład tuż po starcie Pulse, nie ma czego pokazać.
         if points.count > 1, let nearest, abs(positions[nearest].x - pointerX) < 16 {
             let spot = positions[nearest]
-            // Podpis stoi po tej stronie kreski, po której jest więcej miejsca.
             let isOnLeft = spot.x > size.width / 2
             Rectangle()
                 .fill(.primary.opacity(0.35))
@@ -101,7 +96,6 @@ struct LineChart: View {
     }
 }
 
-/// Po jednym słupku na każdy rdzeń procesora.
 struct CoreBars: View {
     let loads: [Double]
 
@@ -124,13 +118,11 @@ struct CoreBars: View {
 }
 
 extension Color {
-    /// Od 75% pomarańczowy, od 90% czerwony.
     static func load(_ percent: Double, normal: Color) -> Color {
         percent >= 90 ? .red : percent >= 75 ? .orange : normal
     }
 }
 
-/// Pasek podzielony na kolorowe części; reszta paska to wolne miejsce.
 struct SegmentBar: View {
     struct Part {
         let fraction: Double

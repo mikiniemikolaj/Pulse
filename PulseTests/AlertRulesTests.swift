@@ -4,7 +4,6 @@ import Testing
 struct AlertRulesTests {
     private typealias Reading = AlertRules.Reading
 
-    /// Podaje regułom odczyty i zwraca wysłane alerty jako „rodzaj@sekunda”.
     private func alerts(_ steps: [(second: Int, reading: Reading)]) -> [String] {
         var rules = AlertRules()
         return steps.flatMap { step in

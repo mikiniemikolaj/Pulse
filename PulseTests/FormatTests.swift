@@ -2,7 +2,6 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct FormatTests {
-    /// Ustawia język na czas testu.
     private func with(_ language: Language, _ test: () -> Void) {
         let previous = Settings.shared.language
         Settings.shared.language = language

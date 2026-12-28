@@ -11,7 +11,6 @@ struct ContentView: View {
     @Bindable var alerts: Alerts
     @Bindable var settings: Settings
     @Bindable var hotKey: HotKey
-    /// Otwarta jest najwyżej jedna karta, żeby panel zawsze mieścił się na ekranie.
     @State private var openSection: Section? = .cpu
     @State private var loginItem = LoginItem()
 
@@ -207,7 +206,6 @@ struct ContentView: View {
         }
     }
 
-    /// Mniej niż 10% dostępnego miejsca.
     private var diskIsFull: Bool {
         guard let disk = monitor.disk else { return false }
         return Double(disk.available) < Double(disk.total) * 0.1
@@ -246,7 +244,6 @@ struct ContentView: View {
     }
 }
 
-/// Mały przycisk, który włącza i wyłącza jeden element.
 private struct Chip: View {
     let title: String
     let isOn: Bool
@@ -267,7 +264,6 @@ private struct Chip: View {
     }
 }
 
-/// Rozmyte tło takie jak w systemowych menu.
 private struct PanelBackground: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()

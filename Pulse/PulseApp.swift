@@ -44,7 +44,6 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         monitor.start(panelOpen: false)
     }
 
-    /// Ponowne otwarcie Pulse z Findera albo Spotlight pokazuje panel.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         openPanel()
         return false
@@ -54,7 +53,6 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         guard let button = statusItem.button else { return }
         let items = settings.menuBarItems
         let title = MenuBarItem.allCases.filter(items.contains).compactMap(text).joined(separator: "  ")
-        // Bez żadnego wybranego elementu zostaje ikona, bo inaczej nie byłoby w co kliknąć.
         let showsIcon = items.contains(.icon) || title.isEmpty
         if (button.image != nil) != showsIcon { button.image = showsIcon ? icon : nil }
         let spaced = showsIcon && !title.isEmpty ? " " + title : title
@@ -85,8 +83,6 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts, settings: settings, hotKey: hotKey))
         panel.contentView = content
 
-        // Przezroczyste okno sięga od paska menu do dołu ekranu, a treść trzyma się jego góry.
-        // Dzięki temu panel może zmieniać wysokość bez zmiany rozmiaru okna.
         let width = content.fittingSize.width
         let x = max(area.minX, min(icon.midX - width / 2, area.maxX - width))
         panel.setFrame(NSRect(x: x, y: area.minY, width: width, height: icon.minY - area.minY), display: true)
@@ -109,7 +105,6 @@ final class PulseApp: NSObject, NSApplicationDelegate {
             try? await Task.sleep(for: .seconds(PanelState.closingTime + 0.05))
             guard !Task.isCancelled, let self else { return }
             panel.orderOut(nil)
-            // Bez widoku zamknięty panel niczego nie rysuje.
             panel.contentView = nil
             monitor.start(panelOpen: false)
         }

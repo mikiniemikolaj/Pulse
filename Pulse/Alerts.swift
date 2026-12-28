@@ -2,7 +2,6 @@ import AppKit
 import Observation
 import UserNotifications
 
-/// Wysyła powiadomienia, gdy AlertRules uzna, że coś wymaga uwagi.
 @MainActor @Observable
 final class Alerts: NSObject, UNUserNotificationCenterDelegate {
     private static let key = "alertsEnabled"
@@ -14,11 +13,9 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
             if isEnabled { requestPermission() }
         }
     }
-    /// Powiadomienia Pulse są wyłączone w Ustawieniach systemowych.
     private(set) var isBlocked = false
 
     @ObservationIgnored private var rules = AlertRules()
-    /// Dopóki użytkownik nie odpowie na pytanie macOS, system podaje „odmowa”.
     @ObservationIgnored private var isAsking = false
 
     func start() {
@@ -87,7 +84,6 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
             content.body = tr("Zostało \(percent)%. Podłącz zasilacz.", "\(percent)% left. Connect the power adapter.")
         }
         content.sound = .default
-        // Stały identyfikator: nowy alert zastępuje poprzedni tego samego rodzaju.
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: kind.rawValue, content: content, trigger: nil))
     }
 
@@ -98,7 +94,6 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
         return await reader.top(1)?.first
     }
 
-    /// Pokazuje baner także wtedy, gdy panel Pulse jest otwarty.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {

@@ -1,7 +1,6 @@
 import Darwin
 import Testing
 
-/// Takty rdzenia w kolejności jądra: aplikacje, system, bezczynność, nice.
 struct CPUTests {
     @Test func liczyUżycieZRóżnicyTaktów() throws {
         let usage = try #require(CPUUsage(from: [[100, 100, 100, 0], [0, 0, 0, 0]], to: [[130, 110, 150, 10], [0, 0, 100, 0]]))
@@ -37,7 +36,7 @@ struct MemoryTests {
 
     @Test func dzieliPamięćJakMonitorAktywności() {
         let memory = MemoryUsage(stats: stats(), page: 10, total: 10_000, pressure: .normal)
-        #expect(memory.used == 7_200) // 10000 − (100 − 20 + 200) · 10
+        #expect(memory.used == 7_200)
         #expect(memory.app == 3_500)
         #expect(memory.wired == 1_500)
         #expect(memory.compressed == 1_000)

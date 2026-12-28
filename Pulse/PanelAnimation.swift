@@ -1,14 +1,12 @@
 import Observation
 import SwiftUI
 
-/// Mówi widokom, czy panel jest otwarty, żeby mogły zagrać wejście i wyjście.
 @MainActor @Observable
 final class PanelState {
     static let closingTime = 0.16
     var isShown = false
 }
 
-/// Karty zjeżdżają na miejsce jedna po drugiej.
 private struct Entrance: ViewModifier {
     let index: Int
     let isShown: Bool
@@ -16,7 +14,6 @@ private struct Entrance: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // Karta porusza się jako całość, więc animowane cyfry nie odjeżdżają od niej.
             .geometryGroup()
             .opacity(isShown ? 1 : 0)
             .offset(y: isShown || reduceMotion ? 0 : -16)
@@ -27,7 +24,6 @@ private struct Entrance: ViewModifier {
     }
 }
 
-/// Cały panel wyrasta spod ikony w pasku menu.
 private struct PanelTransition: ViewModifier {
     let isShown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

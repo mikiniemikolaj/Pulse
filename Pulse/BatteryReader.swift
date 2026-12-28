@@ -6,13 +6,11 @@ struct BatteryStatus: Equatable {
     let percent: Int
     let isCharging: Bool
     let isPluggedIn: Bool
-    /// Minuty do rozładowania albo do pełna; nil, gdy macOS jeszcze to liczy.
     let minutesLeft: Int?
     let cycles: Int?
 }
 
 enum BatteryReader {
-    /// Zwraca nil na Macu bez baterii.
     static func read() -> BatteryStatus? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
@@ -51,8 +49,6 @@ enum BatteryReader {
         return IORegistryEntryCreateCFProperty(service, "CycleCount" as CFString, nil, 0)?.takeRetainedValue() as? Int
     }
 
-    /// Maksymalna pojemność podana przez macOS, a nie wyliczona przez nas z mAh.
-    /// Uruchamia system_profiler, więc trwa chwilę i działa poza głównym wątkiem.
     static func maximumCapacity() async -> String? {
         await Task.detached(priority: .utility) {
             let process = Process()

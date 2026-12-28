@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Karta z nagłówkiem, która po kliknięciu sprężyście się rozwija i pokazuje szczegóły.
 struct ExpandableCard<Details: View>: View {
     let title: String
     let icon: String
@@ -24,7 +23,6 @@ struct ExpandableCard<Details: View>: View {
             .buttonStyle(.plain)
             .accessibilityValue("\(value), \(isOpen ? tr("rozwinięte", "expanded") : tr("zwinięte", "collapsed"))")
 
-            // Wysokość rośnie od zera, a treść jest przycięta, więc nie nachodzi na nagłówek.
             details
                 .padding([.horizontal, .bottom], 12)
                 .padding(.top, 2)
@@ -57,7 +55,6 @@ struct ExpandableCard<Details: View>: View {
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
-                // Przenikanie zamiast przewijania cyfr, które zabierało około połowy czasu procesora zużywanego przez Pulse.
                 .contentTransition(.opacity)
                 .animation(.easeOut(duration: 0.2), value: value)
             Image(systemName: "chevron.right")
@@ -73,7 +70,6 @@ struct ExpandableCard<Details: View>: View {
 struct DetailRow: View {
     let label: String
     let value: String
-    /// Kolor kropki, która łączy wiersz z częścią wykresu.
     var color: Color?
 
     var body: some View {

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Elementy, które można pokazać w pasku menu, w kolejności wyświetlania.
 enum MenuBarItem: String, CaseIterable, Identifiable {
     case icon, cpu, memory, disk, network, battery
 
@@ -19,7 +18,6 @@ enum MenuBarItem: String, CaseIterable, Identifiable {
     }
 }
 
-/// Wybory użytkownika, zapamiętywane między uruchomieniami.
 @MainActor @Observable
 final class Settings {
     static let shared = Settings()
@@ -30,7 +28,6 @@ final class Settings {
     private static let languageKey = "language"
 
     private(set) var menuBarItems: Set<MenuBarItem>
-    /// Co ile sekund odświeżać odczyty.
     var interval: Int {
         didSet {
             guard interval != oldValue else { return }
@@ -45,7 +42,6 @@ final class Settings {
         }
     }
 
-    /// Zmienił się tekst w pasku menu, bo zmieniły się jego elementy albo język.
     @ObservationIgnored var onMenuBarChange: (() -> Void)?
     @ObservationIgnored var onIntervalChange: (() -> Void)?
 

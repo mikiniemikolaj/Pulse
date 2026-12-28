@@ -2,8 +2,6 @@ import Carbon.HIToolbox
 import Foundation
 import Observation
 
-/// Skrót ⌃⌥P, który otwiera i zamyka panel z każdej aplikacji.
-/// Używa RegisterEventHotKey, bo w przeciwieństwie do nasłuchiwania klawiatury nie wymaga zgody na Dostępność.
 @MainActor @Observable
 final class HotKey {
     static let label = "⌃⌥P"
@@ -15,7 +13,6 @@ final class HotKey {
             update()
         }
     }
-    /// macOS odmówił rejestracji, zwykle dlatego, że skrót zajęła inna aplikacja.
     private(set) var isUnavailable = false
 
     @ObservationIgnored private var registration: EventHotKeyRef?
@@ -26,7 +23,6 @@ final class HotKey {
         var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
             guard let context else { return OSStatus(eventNotHandledErr) }
-            // System wywołuje to zawsze na głównym wątku.
             MainActor.assumeIsolated { Unmanaged<HotKey>.fromOpaque(context).takeUnretainedValue().onPress?() }
             return noErr
         }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), nil)
@@ -38,7 +34,7 @@ final class HotKey {
         registration = nil
         isUnavailable = false
         guard isEnabled else { return }
-        let id = EventHotKeyID(signature: 0x50554C53, id: 1) // „PULS”
+        let id = EventHotKeyID(signature: 0x50554C53, id: 1)
         let status = RegisterEventHotKey(
             UInt32(kVK_ANSI_P), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &registration
         )

@@ -2,9 +2,7 @@ import Foundation
 
 struct DiskUsage: Equatable {
     let total: UInt64
-    /// Dostępne miejsce razem z plikami, które macOS sam usunie, gdy zabraknie miejsca. Tyle pokazuje Finder.
     let available: UInt64
-    /// Miejsce wolne fizycznie w tej chwili.
     let free: UInt64
 
     var used: UInt64 { total - min(available, total) }
@@ -12,7 +10,6 @@ struct DiskUsage: Equatable {
 
 enum DiskReader {
     static func read() -> DiskUsage? {
-        // Nowy URL przy każdym odczycie, bo URL zapamiętuje raz pobrane wartości.
         let url = URL(fileURLWithPath: "/System/Volumes/Data")
         guard let values = try? url.resourceValues(forKeys: [
             .volumeTotalCapacityKey,

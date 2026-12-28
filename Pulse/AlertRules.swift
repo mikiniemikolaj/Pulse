@@ -4,7 +4,6 @@ enum AlertKind: String {
     case cpu, memory, disk, battery
 }
 
-/// Decyduje, kiedy wysłać alert. Nie zna powiadomień ani zegara, więc łatwo sprawdzić samą logikę.
 struct AlertRules {
     struct Reading {
         var cpu: Double?
@@ -17,7 +16,6 @@ struct AlertRules {
     static let cpuDuration: TimeInterval = 30
     static let memoryDuration: TimeInterval = 10
     static let batteryLimit = 20
-    /// Ten sam alert o procesorze lub pamięci najwyżej raz na 10 minut.
     static let pause: TimeInterval = 600
 
     private var highSince: [AlertKind: Date] = [:]
@@ -27,7 +25,6 @@ struct AlertRules {
     private var lastReading: Date?
 
     mutating func check(_ reading: Reading, at now: Date) -> [AlertKind] {
-        // Po uśpieniu Maca odliczanie zaczyna się od nowa.
         if let lastReading, now.timeIntervalSince(lastReading) > 15 { highSince = [:] }
         lastReading = now
 
@@ -41,7 +38,6 @@ struct AlertRules {
                 diskReported = true
                 alerts.append(.disk)
             } else if share > 0.12 {
-                // Zapas, żeby alert nie wracał przy wahaniach wokół granicy.
                 diskReported = false
             }
         }

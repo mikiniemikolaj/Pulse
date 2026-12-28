@@ -1,23 +1,19 @@
 import Darwin
 
 struct CPUUsage: Equatable {
-    /// Procent czasu zajęty przez aplikacje i przez system, liczony ze wszystkich rdzeni.
     let user: Double
     let system: Double
-    /// Zajętość każdego rdzenia, 0–100.
     let cores: [Double]
     var total: Double { user + system }
 }
 
 extension CPUUsage {
-    /// Liczy użycie z taktów każdego rdzenia w dwóch chwilach; nil, gdy nie ma czego porównać.
     init?(from previous: [[UInt32]], to current: [[UInt32]]) {
         guard current.count == previous.count else { return nil }
 
         var user = 0.0, system = 0.0, all = 0.0
         var cores: [Double] = []
         for (new, old) in zip(current, previous) {
-            // Liczniki są 32-bitowe i co jakiś czas zaczynają od zera; &- liczy wtedy poprawną różnicę.
             let delta = zip(new, old).map { Double($0 &- $1) }
             let coreAll = delta.reduce(0, +)
             let coreIdle = delta[Int(CPU_STATE_IDLE)]
@@ -31,9 +27,6 @@ extension CPUUsage {
     }
 }
 
-/// Czyta liczniki taktów każdego rdzenia prosto z jądra macOS.
-/// Liczniki tylko rosną, więc użycie to różnica między dwoma odczytami.
-/// Dlatego pierwszy odczyt zwraca nil zamiast zmyślonego zera.
 final class CPUReader {
     private var previous: [[UInt32]] = []
 

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Zbiera wszystkie odczyty w jednym miejscu, żeby pasek menu i panel pokazywały te same dane.
 @MainActor @Observable
 final class Monitor {
     private(set) var cpu: CPUUsage?
@@ -17,7 +16,6 @@ final class Monitor {
     private(set) var downloadHistory: [ChartPoint] = []
     private(set) var uploadHistory: [ChartPoint] = []
 
-    /// Wywoływane po każdym odczycie procesora i pamięci.
     @ObservationIgnored var onUpdate: (() -> Void)?
 
     @ObservationIgnored private let cpuReader = CPUReader()
@@ -34,12 +32,10 @@ final class Monitor {
         }
     }
 
-    /// Przy zamkniętym panelu nie czytamy procesów, żeby Pulse sam nie obciążał Maca.
     func start(panelOpen: Bool) {
         self.panelOpen = panelOpen
         let interval = Double(settings.interval)
         tasks.forEach { $0.cancel() }
-        // Dysk czytamy też przy zamkniętym panelu, tylko rzadko, bo potrzebują go alerty.
         tasks = [
             every(interval) { $0.readBasics() },
             every(panelOpen ? 10 : 60) { $0.disk = DiskReader.read() },
@@ -55,12 +51,10 @@ final class Monitor {
         }
     }
 
-    /// Działa tylko przy rozwiniętej karcie procesora, bo gdzie indziej tej listy nie widać.
     func watchProcesses() async {
         processes = nil
         let reader = ProcessReader()
         _ = await reader.top(5)
-        // Pierwszy wynik zawsze po 2 sekundach, żeby przy rzadkim odświeżaniu lista nie kazała na siebie czekać.
         var pause = 2
         while true {
             try? await Task.sleep(for: .seconds(pause))
@@ -70,7 +64,6 @@ final class Monitor {
         }
     }
 
-    /// Działa tylko przy rozwiniętej karcie pamięci, bo `top` kosztuje więcej niż pozostałe odczyty.
     func watchMemoryProcesses() async {
         let reader = ProcessReader()
         while !Task.isCancelled {
@@ -80,7 +73,6 @@ final class Monitor {
     }
 
     private func readBasics() {
-        // Przy zmianie trybu dwa odczyty mogą wypaść tuż po sobie; wtedy zostaje poprzednia wartość.
         if let usage = cpuReader.read() {
             cpu = usage
             add(usage.total, to: &cpuHistory)
@@ -98,7 +90,6 @@ final class Monitor {
     private func add(_ value: Double, to history: inout [ChartPoint]) {
         let now = Date.now
         history.append(ChartPoint(time: now, value: value))
-        // Trochę ponad zakres wykresu, żeby linia zawsze sięgała lewej krawędzi.
         history.removeAll { now.timeIntervalSince($0.time) > LineChart.span + 10 }
     }
 
