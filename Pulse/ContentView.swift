@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 struct ContentView: View {
@@ -9,6 +10,7 @@ struct ContentView: View {
     let panel: PanelState
     /// Otwarta jest najwyżej jedna karta, żeby panel zawsze mieścił się na ekranie.
     @State private var openSection: Section? = .cpu
+    @State private var loginItem = LoginItem()
 
     var body: some View {
         VStack(spacing: 8) {
@@ -89,10 +91,7 @@ struct ContentView: View {
                     DetailRow(label: "Cykle", value: battery.cycles.map(String.init) ?? "—")
                 }
             }
-            Button("Zakończ Pulse") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            footer
                 .entrance(5, isShown: panel.isShown)
         }
         .padding(12)
@@ -105,6 +104,30 @@ struct ContentView: View {
         .padding(.horizontal, 24)
         .padding(.top, 6)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Toggle("Uruchamiaj przy logowaniu", isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                Spacer()
+                Button("Zakończ") { NSApp.terminate(nil) }
+                    .buttonStyle(.plain)
+            }
+            if loginItem.needsApproval {
+                Button("macOS czeka na zgodę. Otwórz ustawienia") { SMAppService.openSystemSettingsLoginItems() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.orange)
+            } else if let error = loginItem.error {
+                Text(error).foregroundStyle(.orange)
+            }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 6)
+        .padding(.top, 2)
     }
 
     private var pressure: (name: String, color: Color) {
