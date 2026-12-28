@@ -1,90 +1,52 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var cpuReader = CPUReader()
-    @State private var cpu: CPUUsage?
-    @State private var memory: MemoryUsage?
-    @State private var disk: DiskUsage?
-    @State private var networkReader = NetworkReader()
-    @State private var network: NetworkUsage?
-    @State private var battery: BatteryStatus?
-    @State private var batteryCapacity: String?
-    @State private var processReader = ProcessReader()
-    @State private var processes: [ProcessUsage]?
+    let monitor: Monitor
 
     var body: some View {
-        VStack(spacing: 28) {
-            StatView(
+        VStack(spacing: 8) {
+            StatRow(
                 title: "Procesor", icon: "cpu",
-                value: percent(cpu?.total),
-                details: "aplikacje \(percent(cpu?.user)) · system \(percent(cpu?.system))"
+                value: Format.percent(monitor.cpu?.total),
+                details: "aplikacje \(Format.percent(monitor.cpu?.user)) · system \(Format.percent(monitor.cpu?.system))"
             )
-            StatView(
+            StatRow(
                 title: "Pamięć RAM", icon: "memorychip",
-                value: gigabytes(memory?.used),
-                details: "aplikacje \(gigabytes(memory?.app)) · rezydentna \(gigabytes(memory?.wired)) · skompresowana \(gigabytes(memory?.compressed))"
+                value: Format.memory(monitor.memory?.used),
+                details: "aplikacje \(Format.memory(monitor.memory?.app)) · rezydentna \(Format.memory(monitor.memory?.wired)) · skompresowana \(Format.memory(monitor.memory?.compressed))"
             )
-            StatView(
+            StatRow(
                 title: "Dysk", icon: "internaldrive",
-                value: diskSize(disk?.available),
-                details: "dostępne z \(diskSize(disk?.total)) · zajęte \(diskSize(disk?.used)) · fizycznie wolne \(diskSize(disk?.free))"
+                value: Format.disk(monitor.disk?.available),
+                details: "dostępne z \(Format.disk(monitor.disk?.total)) · zajęte \(Format.disk(monitor.disk?.used)) · fizycznie wolne \(Format.disk(monitor.disk?.free))"
             )
-            StatView(
+            StatRow(
                 title: "Sieć", icon: "network",
-                value: "↓ \(speed(network?.download))",
-                details: "wysyłanie ↑ \(speed(network?.upload))"
+                value: "↓ \(Format.speed(monitor.network?.download))",
+                details: "wysyłanie ↑ \(Format.speed(monitor.network?.upload))"
             )
-            if let battery {
-                StatView(
+            if let battery = monitor.battery {
+                StatRow(
                     title: "Bateria", icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
                     value: "\(battery.percent)%",
-                    details: "\(batteryState(battery)) · pojemność \(batteryCapacity ?? "—") · cykle \(battery.cycles.map(String.init) ?? "—")"
+                    details: "\(batteryState(battery)) · pojemność \(monitor.batteryCapacity ?? "—") · cykle \(battery.cycles.map(String.init) ?? "—")"
                 )
             }
-            ProcessList(processes: processes)
+            ProcessList(processes: monitor.processes)
+            Button("Zakończ Pulse") { NSApp.terminate(nil) }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .padding(30)
-        .frame(minWidth: 440)
-        .task {
-            while !Task.isCancelled {
-                cpu = cpuReader.read()
-                memory = MemoryReader.read()
-                network = networkReader.read()
-                battery = BatteryReader.read()
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
-        .task {
-            // Miejsce na dysku zmienia się wolno, więc wystarczy rzadszy odczyt.
-            while !Task.isCancelled {
-                disk = DiskReader.read()
-                try? await Task.sleep(for: .seconds(10))
-            }
-        }
-        .task {
-            while !Task.isCancelled {
-                if let top = await processReader.top(5) { processes = top }
-                try? await Task.sleep(for: .seconds(3))
-            }
-        }
-        .task {
-            batteryCapacity = await BatteryReader.maximumCapacity()
-        }
-    }
-
-    private func percent(_ value: Double?) -> String {
-        value.map { "\(Int($0.rounded()))%" } ?? "—"
-    }
-
-    private func gigabytes(_ bytes: UInt64?) -> String {
-        guard let bytes else { return "—" }
-        return (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(2))) + " GB"
-    }
-
-    /// Dyski liczy się w GB po miliard bajtów, tak jak robi to Finder.
-    private func diskSize(_ bytes: UInt64?) -> String {
-        guard let bytes else { return "—" }
-        return (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(1))) + " GB"
+        .padding(12)
+        .frame(width: 340)
+        .background(PanelBackground())
+        .clipShape(.rect(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.12)))
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
+        .padding(.horizontal, 24)
+        .padding(.top, 6)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func batteryState(_ battery: BatteryStatus) -> String {
@@ -92,31 +54,28 @@ struct ContentView: View {
         guard let minutes = battery.minutesLeft else { return state }
         return "\(state), jeszcze \(minutes / 60) h \(minutes % 60) min"
     }
-
-    private func speed(_ bytesPerSecond: Double?) -> String {
-        guard let bytesPerSecond else { return "—" }
-        let megabytes = bytesPerSecond >= 1_000_000
-        let value = bytesPerSecond / (megabytes ? 1_000_000 : 1_000)
-        return value.formatted(.number.precision(.fractionLength(1))) + (megabytes ? " MB/s" : " KB/s")
-    }
 }
 
-private struct StatView: View {
+private struct StatRow: View {
     let title: String
     let icon: String
     let value: String
     let details: String
 
     var body: some View {
-        VStack(spacing: 6) {
-            Label(title, systemImage: icon)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 44, weight: .semibold, design: .rounded))
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label(title, systemImage: icon)
+                Spacer()
+                Text(value).font(.system(size: 15, weight: .semibold, design: .rounded))
+            }
             Text(details)
+                .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .monospacedDigit()
+        .card()
     }
 }
 
@@ -124,26 +83,47 @@ private struct ProcessList: View {
     let processes: [ProcessUsage]?
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Label("Najbardziej obciążają procesor", systemImage: "list.number")
-                .foregroundStyle(.secondary)
             if let processes {
                 ForEach(processes) { process in
                     HStack {
                         Text(process.name)
                         Spacer()
-                        Text(process.cpu.formatted(.number.precision(.fractionLength(1))) + "%")
-                            .monospacedDigit()
+                        Text(Format.number(process.cpu) + "%").monospacedDigit()
                     }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Mierzę…")
+                Text("Mierzę…").font(.callout).foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: 300)
+        .card()
     }
 }
 
+private extension View {
+    func card() -> some View {
+        padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.primary.opacity(0.06), in: .rect(cornerRadius: 12))
+    }
+}
+
+/// Rozmyte tło takie jak w systemowych menu.
+private struct PanelBackground: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .popover
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
 #Preview {
-    ContentView()
+    ContentView(monitor: Monitor())
 }

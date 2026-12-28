@@ -1,10 +1,97 @@
+import AppKit
 import SwiftUI
 
 @main
-struct PulseApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
+@MainActor
+final class PulseApp: NSObject, NSApplicationDelegate {
+    private let monitor = Monitor()
+    private var statusItem: NSStatusItem!
+    private lazy var panel = makePanel()
+    private var outsideClicks: Any?
+
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = PulseApp()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = statusItem.button {
+            button.image = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Pulse")
+            button.imagePosition = .imageLeading
+            button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            button.toolTip = "Procesor i pamięć RAM"
+            button.target = self
+            button.action = #selector(togglePanel)
+            button.sendAction(on: .leftMouseDown)
+        }
+        monitor.onUpdate = { [weak self] in self?.updateTitle() }
+        monitor.start(panelOpen: false)
+    }
+
+    /// Ponowne otwarcie Pulse z Findera albo Spotlight pokazuje panel.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openPanel()
+        return false
+    }
+
+    private func updateTitle() {
+        let title = " \(Format.percent(monitor.cpu?.total))  \(Format.percent(monitor.memory?.percent))"
+        if statusItem.button?.title != title { statusItem.button?.title = title }
+    }
+
+    @objc private func togglePanel() {
+        panel.isVisible ? closePanel() : openPanel()
+    }
+
+    private func openPanel() {
+        guard !panel.isVisible, let button = statusItem.button, let window = button.window,
+              let screen = window.screen ?? .main else { return }
+        let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let area = screen.visibleFrame
+        let content = NSHostingView(rootView: ContentView(monitor: monitor))
+        panel.contentView = content
+
+        // Przezroczyste okno sięga od paska menu do dołu ekranu, a treść trzyma się jego góry.
+        // Dzięki temu panel może zmieniać wysokość bez zmiany rozmiaru okna.
+        let width = content.fittingSize.width
+        let x = max(area.minX, min(icon.midX - width / 2, area.maxX - width))
+        panel.setFrame(NSRect(x: x, y: area.minY, width: width, height: icon.minY - area.minY), display: true)
+        panel.makeKeyAndOrderFront(nil)
+        button.highlight(true)
+        monitor.start(panelOpen: true)
+        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closePanel() }
         }
     }
+
+    private func closePanel() {
+        guard panel.isVisible else { return }
+        if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
+        outsideClicks = nil
+        panel.orderOut(nil)
+        // Bez widoku zamknięty panel niczego nie rysuje.
+        panel.contentView = nil
+        statusItem.button?.highlight(false)
+        monitor.start(panelOpen: false)
+    }
+
+    private func makePanel() -> NSPanel {
+        let panel = MenuPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.onEscape = { [weak self] in self?.closePanel() }
+        return panel
+    }
+}
+
+private final class MenuPanel: NSPanel {
+    var onEscape: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { onEscape?() }
 }

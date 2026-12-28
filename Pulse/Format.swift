@@ -1,0 +1,27 @@
+import Foundation
+
+enum Format {
+    static func percent(_ value: Double?) -> String {
+        value.map { "\(Int($0.rounded()))%" } ?? "—"
+    }
+
+    static func memory(_ bytes: UInt64?) -> String {
+        guard let bytes else { return "—" }
+        return number(Double(bytes) / 1_073_741_824) + " GB"
+    }
+
+    /// Dyski liczy się w GB po miliard bajtów, tak jak robi to Finder.
+    static func disk(_ bytes: UInt64?) -> String {
+        guard let bytes else { return "—" }
+        return number(Double(bytes) / 1_000_000_000) + " GB"
+    }
+
+    static func speed(_ bytesPerSecond: Double?) -> String {
+        guard let value = bytesPerSecond else { return "—" }
+        return value >= 1_000_000 ? number(value / 1_000_000) + " MB/s" : number(value / 1_000) + " KB/s"
+    }
+
+    static func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)))
+    }
+}
