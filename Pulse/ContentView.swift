@@ -28,18 +28,7 @@ struct ContentView: View {
                 DetailRow(label: "Aplikacje", value: Format.percent(monitor.cpu?.user))
                 DetailRow(label: "System", value: Format.percent(monitor.cpu?.system))
                 Divider()
-                if let processes = monitor.processes {
-                    VStack(spacing: 7) {
-                        ForEach(processes) { process in
-                            DetailRow(label: process.name, value: Format.number(process.cpu) + "%")
-                        }
-                    }
-                    .animation(.spring(duration: 0.4, bounce: 0.15), value: processes.map(\.id))
-                } else {
-                    Text("Mierzę procesy…")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
+                processList(monitor.processes) { DetailRow(label: $0.name, value: Format.number($0.cpu) + "%") }
             }
             card(
                 .memory, "Pamięć RAM", icon: "memorychip", color: .purple, value: Format.memory(monitor.memory?.used),
@@ -60,6 +49,8 @@ struct ContentView: View {
                 DetailRow(label: "Pliki w cache", value: Format.memory(monitor.memory?.cached))
                 DetailRow(label: "Obciążenie pamięci", value: pressure.name)
                 DetailRow(label: "Razem w Macu", value: Format.memory(monitor.memory?.total))
+                Divider()
+                processList(monitor.memoryProcesses) { DetailRow(label: $0.name, value: Format.processMemory($0.bytes)) }
             }
             card(
                 .disk, "Dysk", icon: "internaldrive", color: .teal, value: "\(Format.disk(monitor.disk?.available)) wolne",
@@ -105,6 +96,9 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.12)))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
         .panelTransition(isShown: panel.isShown)
+        .task(id: openSection) {
+            if openSection == .memory { await monitor.watchMemoryProcesses() }
+        }
         .padding(.horizontal, 24)
         .padding(.top, 6)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -160,6 +154,20 @@ struct ContentView: View {
 
     private func part(_ value: UInt64, of total: UInt64, _ color: Color) -> SegmentBar.Part {
         .init(fraction: Double(value) / Double(total), color: color)
+    }
+
+    @ViewBuilder
+    private func processList<Item: Identifiable>(_ items: [Item]?, row: @escaping (Item) -> DetailRow) -> some View {
+        if let items {
+            VStack(spacing: 7) {
+                ForEach(items, content: row)
+            }
+            .animation(.spring(duration: 0.4, bounce: 0.15), value: items.map(\.id))
+        } else {
+            Text("Mierzę procesy…")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func card(

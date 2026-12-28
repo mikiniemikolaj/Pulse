@@ -11,6 +11,7 @@ final class Monitor {
     private(set) var battery: BatteryStatus?
     private(set) var batteryCapacity: String?
     private(set) var processes: [ProcessUsage]?
+    private(set) var memoryProcesses: [ProcessMemory]?
 
     private(set) var cpuHistory: [ChartPoint] = []
     private(set) var downloadHistory: [ChartPoint] = []
@@ -34,6 +35,7 @@ final class Monitor {
         guard panelOpen else { return }
 
         processes = nil
+        memoryProcesses = nil
         let processReader = ProcessReader()
         tasks.append(every(2) { monitor in
             guard let top = await processReader.top(5), !Task.isCancelled else { return }
@@ -44,6 +46,15 @@ final class Monitor {
                 let capacity = await BatteryReader.maximumCapacity()
                 self?.batteryCapacity = capacity
             })
+        }
+    }
+
+    /// Działa tylko przy rozwiniętej karcie pamięci, bo `top` kosztuje więcej niż pozostałe odczyty.
+    func watchMemoryProcesses() async {
+        let reader = ProcessReader()
+        while !Task.isCancelled {
+            if let top = await reader.topMemory(5), !Task.isCancelled { memoryProcesses = top }
+            try? await Task.sleep(for: .seconds(5))
         }
     }
 

@@ -8,6 +8,13 @@ struct ProcessUsage: Equatable, Identifiable {
     let cpu: Double
 }
 
+struct ProcessMemory: Equatable, Identifiable {
+    let id: Int32
+    let name: String
+    /// Ta sama wartość co w kolumnie „Pamięć” Monitora aktywności.
+    let bytes: UInt64
+}
+
 /// Kolumna %CPU z `ps` to średnia z ostatniej minuty, więc pokazywałaby nieaktualne wartości.
 /// Zamiast niej liczymy, ile czasu procesora przybyło procesowi między dwoma odczytami.
 /// To actor, żeby uruchamianie `ps` nie blokowało okna.
@@ -41,9 +48,43 @@ actor ProcessReader {
 
     /// `ps` widzi też procesy systemowe, których zwykła aplikacja nie może sama odczytać.
     private func entries() -> [Int32: Entry]? {
+        guard let output = run("/bin/ps", ["-Aceo", "pid=,time=,comm="]) else { return nil }
+        var result: [Int32: Entry] = [:]
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+            guard parts.count == 3, let pid = Int32(parts[0]), let seconds = Self.seconds(parts[1]) else { continue }
+            result[pid] = Entry(name: parts[2].trimmingCharacters(in: .whitespaces), seconds: seconds)
+        }
+        return result
+    }
+
+    /// `ps` podaje inną miarę pamięci niż Monitor aktywności, więc wartości bierzemy z `top`.
+    /// `top` ucina nazwy do 16 znaków, dlatego pełne dobieramy z `ps`.
+    func topMemory(_ limit: Int) -> [ProcessMemory]? {
+        guard let output = run("/usr/bin/top", ["-l", "1", "-o", "mem", "-n", "\(limit)", "-stats", "pid,mem,command"])
+        else { return nil }
+        let rows = output.split(separator: "\n").drop { !$0.hasPrefix("PID") }.dropFirst()
+        let usage = rows.compactMap { line -> ProcessMemory? in
+            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+            guard parts.count == 3, let pid = Int32(parts[0]), let bytes = Self.bytes(parts[1]) else { return nil }
+            return ProcessMemory(id: pid, name: parts[2].trimmingCharacters(in: .whitespaces), bytes: bytes)
+        }
+        guard !usage.isEmpty else { return nil }
+
+        var names: [Int32: String] = [:]
+        let pids = usage.map { String($0.id) }.joined(separator: ",")
+        for line in (run("/bin/ps", ["-co", "pid=,comm=", "-p", pids]) ?? "").split(separator: "\n") {
+            let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
+            names[pid] = parts[1].trimmingCharacters(in: .whitespaces)
+        }
+        return usage.map { ProcessMemory(id: $0.id, name: names[$0.id] ?? $0.name, bytes: $0.bytes) }
+    }
+
+    private func run(_ path: String, _ arguments: [String]) -> String? {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-Aceo", "pid=,time=,comm="]
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
         process.environment = ["LC_ALL": "C"]
         let output = Pipe()
         process.standardOutput = output
@@ -51,15 +92,16 @@ actor ProcessReader {
         guard (try? process.run()) != nil else { return nil }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
+        return process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
+    }
 
-        var result: [Int32: Entry] = [:]
-        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-            guard parts.count == 3, let pid = Int32(parts[0]), let seconds = Self.seconds(parts[1]) else { continue }
-            result[pid] = Entry(name: parts[2].trimmingCharacters(in: .whitespaces), seconds: seconds)
-        }
-        return result
+    /// Zamienia zapis `top`, na przykład „533M”, na bajty.
+    private static func bytes(_ text: Substring) -> UInt64? {
+        let units: [Character: Double] = ["B": 1, "K": 1_024, "M": 1_048_576, "G": 1_073_741_824, "T": 1_099_511_627_776]
+        // Przy zmianie wartości `top` potrafi dopisać na końcu plus albo minus.
+        let text = text.trimmingCharacters(in: CharacterSet(charactersIn: "+-"))
+        guard let unit = text.last.flatMap({ units[$0] }), let value = Double(text.dropLast()) else { return nil }
+        return UInt64(value * unit)
     }
 
     /// Zamienia zapis „[dni-][godziny:]minuty:sekundy.setne” na sekundy.
