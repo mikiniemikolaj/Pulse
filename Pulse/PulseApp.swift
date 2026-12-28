@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 final class PulseApp: NSObject, NSApplicationDelegate {
     private let monitor = Monitor()
+    private let state = PanelState()
+    private var closing: Task<Void, Never>?
     private var statusItem: NSStatusItem!
     private lazy var panel = makePanel()
     private var outsideClicks: Any?
@@ -43,15 +45,16 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func togglePanel() {
-        panel.isVisible ? closePanel() : openPanel()
+        state.isShown ? closePanel() : openPanel()
     }
 
     private func openPanel() {
-        guard !panel.isVisible, let button = statusItem.button, let window = button.window,
+        guard !state.isShown, let button = statusItem.button, let window = button.window,
               let screen = window.screen ?? .main else { return }
+        closing?.cancel()
         let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = screen.visibleFrame
-        let content = NSHostingView(rootView: ContentView(monitor: monitor))
+        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state))
         panel.contentView = content
 
         // Przezroczyste okno sięga od paska menu do dołu ekranu, a treść trzyma się jego góry.
@@ -60,6 +63,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         let x = max(area.minX, min(icon.midX - width / 2, area.maxX - width))
         panel.setFrame(NSRect(x: x, y: area.minY, width: width, height: icon.minY - area.minY), display: true)
         panel.makeKeyAndOrderFront(nil)
+        state.isShown = true
         button.highlight(true)
         monitor.start(panelOpen: true)
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -68,14 +72,19 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     }
 
     private func closePanel() {
-        guard panel.isVisible else { return }
+        guard state.isShown else { return }
+        state.isShown = false
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
-        panel.orderOut(nil)
-        // Bez widoku zamknięty panel niczego nie rysuje.
-        panel.contentView = nil
         statusItem.button?.highlight(false)
-        monitor.start(panelOpen: false)
+        closing = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(PanelState.closingTime + 0.05))
+            guard !Task.isCancelled, let self else { return }
+            panel.orderOut(nil)
+            // Bez widoku zamknięty panel niczego nie rysuje.
+            panel.contentView = nil
+            monitor.start(panelOpen: false)
+        }
     }
 
     private func makePanel() -> NSPanel {

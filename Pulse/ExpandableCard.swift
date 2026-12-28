@@ -55,6 +55,8 @@ struct ExpandableCard<Details: View>: View {
             Text(value)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.smooth(duration: 0.4), value: value)
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.tertiary)

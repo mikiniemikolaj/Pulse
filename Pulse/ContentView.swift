@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct ContentView: View {
-    private enum Section {
+    private enum Section: Int {
         case cpu, memory, disk, network, battery
     }
 
     let monitor: Monitor
+    let panel: PanelState
     /// Otwarta jest najwyżej jedna karta, żeby panel zawsze mieścił się na ekranie.
     @State private var openSection: Section? = .cpu
 
@@ -18,9 +19,12 @@ struct ContentView: View {
                 DetailRow(label: "System", value: Format.percent(monitor.cpu?.system))
                 Divider()
                 if let processes = monitor.processes {
-                    ForEach(processes) { process in
-                        DetailRow(label: process.name, value: Format.number(process.cpu) + "%")
+                    VStack(spacing: 7) {
+                        ForEach(processes) { process in
+                            DetailRow(label: process.name, value: Format.number(process.cpu) + "%")
+                        }
                     }
+                    .animation(.spring(duration: 0.4, bounce: 0.15), value: processes.map(\.id))
                 } else {
                     Text("Mierzę procesy…")
                         .font(.system(size: 12))
@@ -71,6 +75,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .entrance(5, isShown: panel.isShown)
         }
         .padding(12)
         .frame(width: 340)
@@ -78,6 +83,7 @@ struct ContentView: View {
         .clipShape(.rect(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.12)))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
+        .panelTransition(isShown: panel.isShown)
         .padding(.horizontal, 24)
         .padding(.top, 6)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -98,6 +104,7 @@ struct ContentView: View {
         ) {
             VStack(alignment: .leading, spacing: 7, content: details)
         }
+        .entrance(section.rawValue, isShown: panel.isShown)
     }
 }
 
@@ -115,5 +122,7 @@ private struct PanelBackground: NSViewRepresentable {
 }
 
 #Preview {
-    ContentView(monitor: Monitor())
+    let panel = PanelState()
+    panel.isShown = true
+    return ContentView(monitor: Monitor(), panel: panel)
 }

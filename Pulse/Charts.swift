@@ -57,6 +57,7 @@ struct SegmentBar: View {
                         .frame(width: geometry.size.width * min(max(parts[index].fraction, 0), 1))
                 }
             }
+            .animation(.smooth(duration: 0.6), value: parts.map(\.fraction))
         }
         .frame(height: 9)
         .background(.primary.opacity(0.1))
