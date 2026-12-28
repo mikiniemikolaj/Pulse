@@ -66,20 +66,25 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         switch kind {
         case .cpu:
-            content.title = "Procesor mocno obciążony"
-            content.body = "Użycie od co najmniej 30 sekund przekracza 90%."
+            content.title = tr("Procesor mocno obciążony", "High processor load")
+            content.body = tr("Użycie od co najmniej 30 sekund przekracza 90%.", "Usage has been above 90% for at least 30 seconds.")
             if let process = await busiestProcess() {
-                content.body += " Najwięcej zużywa \(process.name): \(Format.number(process.cpu))% jednego rdzenia."
+                content.body += tr(
+                    " Najwięcej zużywa \(process.name): \(Format.number(process.cpu))% jednego rdzenia.",
+                    " The busiest process is \(process.name): \(Format.number(process.cpu))% of one core."
+                )
             }
         case .memory:
-            content.title = "Kończy się pamięć RAM"
-            content.body = "macOS zgłasza krytyczne obciążenie pamięci. Zamknij aplikacje, których nie używasz."
+            content.title = tr("Kończy się pamięć RAM", "Running out of memory")
+            content.body = tr("macOS zgłasza krytyczne obciążenie pamięci. Zamknij aplikacje, których nie używasz.", "macOS reports critical memory pressure. Close apps you are not using.")
         case .disk:
-            content.title = "Mało miejsca na dysku"
-            content.body = "Zostało \(Format.disk(monitor.disk?.available)) z \(Format.disk(monitor.disk?.total))."
+            content.title = tr("Mało miejsca na dysku", "Low disk space")
+            let available = Format.disk(monitor.disk?.available), total = Format.disk(monitor.disk?.total)
+            content.body = tr("Zostało \(available) z \(total).", "\(available) of \(total) left.")
         case .battery:
-            content.title = "Słaba bateria"
-            content.body = "Zostało \(monitor.battery?.percent ?? 0)%. Podłącz zasilacz."
+            content.title = tr("Słaba bateria", "Low battery")
+            let percent = monitor.battery?.percent ?? 0
+            content.body = tr("Zostało \(percent)%. Podłącz zasilacz.", "\(percent)% left. Connect the power adapter.")
         }
         content.sound = .default
         // Stały identyfikator: nowy alert zastępuje poprzedni tego samego rodzaju.

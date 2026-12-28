@@ -7,14 +7,14 @@ enum MenuBarItem: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var name: String {
+    @MainActor var name: String {
         switch self {
-        case .icon: "Ikona"
-        case .cpu: "Procesor"
+        case .icon: tr("Ikona", "Icon")
+        case .cpu: tr("Procesor", "CPU")
         case .memory: "RAM"
-        case .disk: "Dysk"
-        case .network: "Sieć"
-        case .battery: "Bateria"
+        case .disk: tr("Dysk", "Disk")
+        case .network: tr("Sieć", "Network")
+        case .battery: tr("Bateria", "Battery")
         }
     }
 }
@@ -22,10 +22,12 @@ enum MenuBarItem: String, CaseIterable, Identifiable {
 /// Wybory użytkownika, zapamiętywane między uruchomieniami.
 @MainActor @Observable
 final class Settings {
+    static let shared = Settings()
     static let intervals = [1, 2, 5, 10]
 
     private static let menuBarKey = "menuBarItems"
     private static let intervalKey = "refreshInterval"
+    private static let languageKey = "language"
 
     private(set) var menuBarItems: Set<MenuBarItem>
     /// Co ile sekund odświeżać odczyty.
@@ -36,15 +38,23 @@ final class Settings {
             onIntervalChange?()
         }
     }
+    var language: Language {
+        didSet {
+            UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey)
+            onMenuBarChange?()
+        }
+    }
 
+    /// Zmienił się tekst w pasku menu, bo zmieniły się jego elementy albo język.
     @ObservationIgnored var onMenuBarChange: (() -> Void)?
     @ObservationIgnored var onIntervalChange: (() -> Void)?
 
-    init() {
+    private init() {
         let saved = UserDefaults.standard.stringArray(forKey: Self.menuBarKey)?.compactMap(MenuBarItem.init)
         menuBarItems = Set(saved ?? [.icon, .cpu, .memory])
         let interval = UserDefaults.standard.integer(forKey: Self.intervalKey)
         self.interval = Self.intervals.contains(interval) ? interval : 2
+        language = UserDefaults.standard.string(forKey: Self.languageKey).flatMap(Language.init) ?? .polish
     }
 
     func show(_ item: MenuBarItem, _ isShown: Bool) {

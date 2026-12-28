@@ -17,7 +17,7 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 8) {
             card(
-                .cpu, "Procesor", icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total),
+                .cpu, tr("Procesor", "Processor"), icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total),
                 valueColor: .load(monitor.cpu?.total ?? 0, normal: .primary)
             ) {
                 LineChart(points: monitor.cpuHistory, maximum: 100, color: .load(monitor.cpu?.total ?? 0, normal: .blue))
@@ -26,13 +26,13 @@ struct ContentView: View {
                     CoreBars(loads: cores)
                         .frame(height: 32)
                 }
-                DetailRow(label: "Aplikacje", value: Format.percent(monitor.cpu?.user))
+                DetailRow(label: tr("Aplikacje", "Apps"), value: Format.percent(monitor.cpu?.user))
                 DetailRow(label: "System", value: Format.percent(monitor.cpu?.system))
                 Divider()
                 processList(monitor.processes) { DetailRow(label: $0.name, value: Format.number($0.cpu) + "%") }
             }
             card(
-                .memory, "Pamięć RAM", icon: "memorychip", color: .purple, value: Format.memory(monitor.memory?.used),
+                .memory, tr("Pamięć RAM", "Memory"), icon: "memorychip", color: .purple, value: Format.memory(monitor.memory?.used),
                 valueColor: pressure.color
             ) {
                 if let memory = monitor.memory {
@@ -43,48 +43,48 @@ struct ContentView: View {
                         part(memory.other, of: memory.total, .gray),
                     ])
                 }
-                DetailRow(label: "Aplikacje", value: Format.memory(monitor.memory?.app), color: .purple)
-                DetailRow(label: "Rezydentna", value: Format.memory(monitor.memory?.wired), color: .pink)
-                DetailRow(label: "Skompresowana", value: Format.memory(monitor.memory?.compressed), color: .orange)
-                DetailRow(label: "Pozostała, głównie dla sprzętu", value: Format.memory(monitor.memory?.other), color: .gray)
-                DetailRow(label: "Pliki w cache", value: Format.memory(monitor.memory?.cached))
-                DetailRow(label: "Obciążenie pamięci", value: pressure.name)
-                DetailRow(label: "Razem w Macu", value: Format.memory(monitor.memory?.total))
+                DetailRow(label: tr("Aplikacje", "Apps"), value: Format.memory(monitor.memory?.app), color: .purple)
+                DetailRow(label: tr("Rezydentna", "Wired"), value: Format.memory(monitor.memory?.wired), color: .pink)
+                DetailRow(label: tr("Skompresowana", "Compressed"), value: Format.memory(monitor.memory?.compressed), color: .orange)
+                DetailRow(label: tr("Pozostała, głównie dla sprzętu", "Other, mostly for hardware"), value: Format.memory(monitor.memory?.other), color: .gray)
+                DetailRow(label: tr("Pliki w cache", "Cached files"), value: Format.memory(monitor.memory?.cached))
+                DetailRow(label: tr("Obciążenie pamięci", "Memory pressure"), value: pressure.name)
+                DetailRow(label: tr("Razem w Macu", "Total in this Mac"), value: Format.memory(monitor.memory?.total))
                 Divider()
                 processList(monitor.memoryProcesses) { DetailRow(label: $0.name, value: Format.processMemory($0.bytes)) }
             }
             card(
-                .disk, "Dysk", icon: "internaldrive", color: .teal, value: "\(Format.disk(monitor.disk?.available)) wolne",
+                .disk, tr("Dysk", "Disk"), icon: "internaldrive", color: .teal, value: tr("\(Format.disk(monitor.disk?.available)) wolne", "\(Format.disk(monitor.disk?.available)) free"),
                 valueColor: diskIsFull ? .red : .primary
             ) {
                 if let disk = monitor.disk {
                     SegmentBar(parts: [part(disk.used, of: disk.total, diskIsFull ? .red : .teal)])
                 }
-                DetailRow(label: "Zajęte", value: Format.disk(monitor.disk?.used), color: diskIsFull ? .red : .teal)
-                DetailRow(label: "Fizycznie wolne", value: Format.disk(monitor.disk?.free))
-                DetailRow(label: "Pojemność", value: Format.disk(monitor.disk?.total))
+                DetailRow(label: tr("Zajęte", "Used"), value: Format.disk(monitor.disk?.used), color: diskIsFull ? .red : .teal)
+                DetailRow(label: tr("Fizycznie wolne", "Physically free"), value: Format.disk(monitor.disk?.free))
+                DetailRow(label: tr("Pojemność", "Capacity"), value: Format.disk(monitor.disk?.total))
             }
-            card(.network, "Sieć", icon: "network", color: .green, value: "↓ \(Format.speed(monitor.network?.download))") {
-                DetailRow(label: "Pobieranie", value: Format.speed(monitor.network?.download), color: .green)
+            card(.network, tr("Sieć", "Network"), icon: "network", color: .green, value: "↓ \(Format.speed(monitor.network?.download))") {
+                DetailRow(label: tr("Pobieranie", "Download"), value: Format.speed(monitor.network?.download), color: .green)
                 LineChart(points: monitor.downloadHistory, color: .green)
                     .frame(height: 38)
-                DetailRow(label: "Wysyłanie", value: Format.speed(monitor.network?.upload), color: .indigo)
+                DetailRow(label: tr("Wysyłanie", "Upload"), value: Format.speed(monitor.network?.upload), color: .indigo)
                 LineChart(points: monitor.uploadHistory, color: .indigo)
                     .frame(height: 38)
             }
             if let battery = monitor.battery {
                 let isLow = battery.percent <= 20 && !battery.isPluggedIn
                 card(
-                    .battery, "Bateria", icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
+                    .battery, tr("Bateria", "Battery"), icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
                     color: isLow ? .red : .orange, value: "\(battery.percent)%", valueColor: isLow ? .red : .primary
                 ) {
                     SegmentBar(parts: [.init(fraction: Double(battery.percent) / 100, color: isLow ? .red : .orange)])
-                    DetailRow(label: "Stan", value: battery.isCharging ? "ładowanie" : battery.isPluggedIn ? "zasilacz" : "na baterii")
+                    DetailRow(label: tr("Stan", "Status"), value: battery.isCharging ? tr("ładowanie", "charging") : battery.isPluggedIn ? tr("zasilacz", "power adapter") : tr("na baterii", "on battery"))
                     if let minutes = battery.minutesLeft {
-                        DetailRow(label: battery.isCharging ? "Do pełna" : "Pozostało", value: "\(minutes / 60) h \(minutes % 60) min")
+                        DetailRow(label: battery.isCharging ? tr("Do pełna", "Until full") : tr("Pozostało", "Remaining"), value: "\(minutes / 60) h \(minutes % 60) min")
                     }
-                    DetailRow(label: "Maksymalna pojemność", value: monitor.batteryCapacity ?? "—")
-                    DetailRow(label: "Cykle", value: battery.cycles.map(String.init) ?? "—")
+                    DetailRow(label: tr("Maksymalna pojemność", "Maximum capacity"), value: monitor.batteryCapacity ?? "—")
+                    DetailRow(label: tr("Cykle", "Cycles"), value: battery.cycles.map(String.init) ?? "—")
                 }
             }
             settingsCard
@@ -108,33 +108,43 @@ struct ContentView: View {
 
     private var settingsCard: some View {
         card(
-            .settings, "Ustawienia", icon: "gearshape.fill", color: .gray,
-            value: needsAttention ? "Wymaga uwagi" : "", valueColor: .orange
+            .settings, tr("Ustawienia", "Settings"), icon: "gearshape.fill", color: .gray,
+            value: needsAttention ? tr("Wymaga uwagi", "Needs attention") : "", valueColor: .orange
         ) {
-            Text("W pasku menu").foregroundStyle(.secondary)
+            Text(tr("W pasku menu", "In the menu bar")).foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 6), count: 3), spacing: 6) {
                 ForEach(MenuBarItem.allCases) { item in
                     Chip(title: item.name, isOn: settings.menuBarItems.contains(item)) { settings.show(item, $0) }
                 }
             }
             HStack {
-                Text("Odświeżanie co").foregroundStyle(.secondary)
+                Text(tr("Odświeżanie co", "Refresh every")).foregroundStyle(.secondary)
                 Spacer()
-                Picker("Odświeżanie co", selection: $settings.interval) {
+                Picker(tr("Odświeżanie co", "Refresh every"), selection: $settings.interval) {
                     ForEach(Settings.intervals, id: \.self) { Text("\($0) s") }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
             }
-            Divider()
-            switchRow("Alerty o obciążeniu, dysku i baterii", isOn: $alerts.isEnabled)
-            if alerts.isEnabled, alerts.isBlocked {
-                warning("Powiadomienia są wyłączone. Otwórz ustawienia", action: alerts.openSettings)
+            HStack {
+                Text(tr("Język", "Language")).foregroundStyle(.secondary)
+                Spacer()
+                Picker(tr("Język", "Language"), selection: $settings.language) {
+                    ForEach(Language.allCases) { Text($0.name) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            switchRow("Uruchamiaj przy logowaniu", isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
+            Divider()
+            switchRow(tr("Alerty o obciążeniu, dysku i baterii", "Load, disk and battery alerts"), isOn: $alerts.isEnabled)
+            if alerts.isEnabled, alerts.isBlocked {
+                warning(tr("Powiadomienia są wyłączone. Otwórz ustawienia", "Notifications are off. Open settings"), action: alerts.openSettings)
+            }
+            switchRow(tr("Uruchamiaj przy logowaniu", "Open at login"), isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
             if loginItem.needsApproval {
-                warning("macOS czeka na zgodę. Otwórz ustawienia") { SMAppService.openSystemSettingsLoginItems() }
+                warning(tr("macOS czeka na zgodę. Otwórz ustawienia", "macOS needs your approval. Open settings")) { SMAppService.openSystemSettingsLoginItems() }
             } else if let error = loginItem.error {
                 Text(error).foregroundStyle(.orange)
             }
@@ -167,7 +177,7 @@ struct ContentView: View {
     private var footer: some View {
         HStack {
             Spacer()
-            Button("Zakończ") { NSApp.terminate(nil) }
+            Button(tr("Zakończ", "Quit")) { NSApp.terminate(nil) }
                 .buttonStyle(.plain)
         }
         .font(.system(size: 11))
@@ -178,9 +188,9 @@ struct ContentView: View {
 
     private var pressure: (name: String, color: Color) {
         switch monitor.memory?.pressure {
-        case .normal: ("w normie", .primary)
-        case .warning: ("podwyższone", .orange)
-        case .critical: ("krytyczne", .red)
+        case .normal: (tr("w normie", "normal"), .primary)
+        case .warning: (tr("podwyższone", "elevated"), .orange)
+        case .critical: (tr("krytyczne", "critical"), .red)
         case nil: ("—", .primary)
         }
     }
@@ -203,7 +213,7 @@ struct ContentView: View {
             }
             .animation(.spring(duration: 0.4, bounce: 0.15), value: items.map(\.id))
         } else {
-            Text("Mierzę procesy…")
+            Text(tr("Mierzę procesy…", "Measuring processes…"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
@@ -261,6 +271,6 @@ private struct PanelBackground: NSViewRepresentable {
 #Preview {
     let panel = PanelState()
     panel.isShown = true
-    let settings = Settings()
+    let settings = Settings.shared
     return ContentView(monitor: Monitor(settings: settings), panel: panel, alerts: Alerts(), settings: settings)
 }

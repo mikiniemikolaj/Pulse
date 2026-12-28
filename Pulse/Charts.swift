@@ -54,7 +54,7 @@ struct CoreBars: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
                 .background(.primary.opacity(0.07), in: .rect(cornerRadius: 3))
-                .help("Rdzeń \(index + 1): \(Format.percent(loads[index]))")
+                .help("\(tr("Rdzeń", "Core")) \(index + 1): \(Format.percent(loads[index]))")
             }
         }
         .animation(.smooth(duration: 0.6), value: loads)

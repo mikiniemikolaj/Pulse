@@ -22,7 +22,7 @@ struct ExpandableCard<Details: View>: View {
                 header
             }
             .buttonStyle(.plain)
-            .accessibilityValue("\(value), \(isOpen ? "rozwinięte" : "zwinięte")")
+            .accessibilityValue("\(value), \(isOpen ? tr("rozwinięte", "expanded") : tr("zwinięte", "collapsed"))")
 
             // Wysokość rośnie od zera, a treść jest przycięta, więc nie nachodzi na nagłówek.
             details

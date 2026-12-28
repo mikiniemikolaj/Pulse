@@ -4,7 +4,7 @@ import SwiftUI
 @main
 @MainActor
 final class PulseApp: NSObject, NSApplicationDelegate {
-    private let settings = Settings()
+    private let settings = Settings.shared
     private lazy var monitor = Monitor(settings: settings)
     private let state = PanelState()
     private let alerts = Alerts()
@@ -64,7 +64,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         case .icon: nil
         case .cpu: "CPU \(Format.percent(monitor.cpu?.total))"
         case .memory: "RAM \(Format.percent(monitor.memory?.percent))"
-        case .disk: "Dysk \(Format.disk(monitor.disk?.available))"
+        case .disk: "\(tr("Dysk", "Disk")) \(Format.disk(monitor.disk?.available))"
         case .network: "↓ \(Format.speed(monitor.network?.download))"
         case .battery: monitor.battery.map { "Bat. \($0.percent)%" }
         }

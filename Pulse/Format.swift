@@ -1,5 +1,7 @@
 import Foundation
 
+/// Liczby zapisane tak, jak przyjęło się w wybranym języku.
+@MainActor
 enum Format {
     static func percent(_ value: Double?) -> String {
         value.map { "\(Int($0.rounded()))%" } ?? "—"
@@ -28,6 +30,6 @@ enum Format {
     }
 
     static func number(_ value: Double, decimals: Int = 1) -> String {
-        value.formatted(.number.precision(.fractionLength(decimals)))
+        value.formatted(.number.precision(.fractionLength(decimals)).locale(Settings.shared.language.locale))
     }
 }
