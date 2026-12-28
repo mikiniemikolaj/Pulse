@@ -5,6 +5,8 @@ struct ContentView: View {
     @State private var cpu: CPUUsage?
     @State private var memory: MemoryUsage?
     @State private var disk: DiskUsage?
+    @State private var networkReader = NetworkReader()
+    @State private var network: NetworkUsage?
 
     var body: some View {
         VStack(spacing: 28) {
@@ -23,6 +25,11 @@ struct ContentView: View {
                 value: diskSize(disk?.available),
                 details: "dostępne z \(diskSize(disk?.total)) · zajęte \(diskSize(disk?.used)) · fizycznie wolne \(diskSize(disk?.free))"
             )
+            StatView(
+                title: "Sieć", icon: "network",
+                value: "↓ \(speed(network?.download))",
+                details: "wysyłanie ↑ \(speed(network?.upload))"
+            )
         }
         .padding(30)
         .frame(minWidth: 440)
@@ -30,6 +37,7 @@ struct ContentView: View {
             while !Task.isCancelled {
                 cpu = cpuReader.read()
                 memory = MemoryReader.read()
+                network = networkReader.read()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -55,6 +63,13 @@ struct ContentView: View {
     private func diskSize(_ bytes: UInt64?) -> String {
         guard let bytes else { return "—" }
         return (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(1))) + " GB"
+    }
+
+    private func speed(_ bytesPerSecond: Double?) -> String {
+        guard let bytesPerSecond else { return "—" }
+        let megabytes = bytesPerSecond >= 1_000_000
+        let value = bytesPerSecond / (megabytes ? 1_000_000 : 1_000)
+        return value.formatted(.number.precision(.fractionLength(1))) + (megabytes ? " MB/s" : " KB/s")
     }
 }
 
