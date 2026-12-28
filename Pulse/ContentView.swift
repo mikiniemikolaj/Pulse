@@ -20,8 +20,11 @@ struct ContentView: View {
                 .cpu, tr("Procesor", "Processor"), icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total),
                 valueColor: .load(monitor.cpu?.total ?? 0, normal: .primary)
             ) {
-                LineChart(points: monitor.cpuHistory, maximum: 100, color: .load(monitor.cpu?.total ?? 0, normal: .blue))
-                    .frame(height: 52)
+                LineChart(
+                    points: monitor.cpuHistory, maximum: 100, color: .load(monitor.cpu?.total ?? 0, normal: .blue),
+                    format: { Format.percent($0) }
+                )
+                .frame(height: 52)
                 if let cores = monitor.cpu?.cores {
                     CoreBars(loads: cores)
                         .frame(height: 32)
@@ -66,10 +69,10 @@ struct ContentView: View {
             }
             card(.network, tr("Sieć", "Network"), icon: "network", color: .green, value: "↓ \(Format.speed(monitor.network?.download))") {
                 DetailRow(label: tr("Pobieranie", "Download"), value: Format.speed(monitor.network?.download), color: .green)
-                LineChart(points: monitor.downloadHistory, color: .green)
+                LineChart(points: monitor.downloadHistory, color: .green, format: { Format.speed($0) })
                     .frame(height: 38)
                 DetailRow(label: tr("Wysyłanie", "Upload"), value: Format.speed(monitor.network?.upload), color: .indigo)
-                LineChart(points: monitor.uploadHistory, color: .indigo)
+                LineChart(points: monitor.uploadHistory, color: .indigo, format: { Format.speed($0) })
                     .frame(height: 38)
             }
             if let battery = monitor.battery {
