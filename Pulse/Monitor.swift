@@ -22,14 +22,26 @@ final class Monitor {
 
     @ObservationIgnored private let cpuReader = CPUReader()
     @ObservationIgnored private let networkReader = NetworkReader()
+    @ObservationIgnored private let settings: Settings
+    @ObservationIgnored private var panelOpen = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
-    /// Przy zamkniętym panelu czytamy tylko to, co widać w pasku menu, żeby Pulse sam nie obciążał Maca.
+    init(settings: Settings) {
+        self.settings = settings
+        settings.onIntervalChange = { [weak self] in
+            guard let self else { return }
+            start(panelOpen: panelOpen)
+        }
+    }
+
+    /// Przy zamkniętym panelu nie czytamy procesów, żeby Pulse sam nie obciążał Maca.
     func start(panelOpen: Bool) {
+        self.panelOpen = panelOpen
+        let interval = Double(settings.interval)
         tasks.forEach { $0.cancel() }
         // Dysk czytamy też przy zamkniętym panelu, tylko rzadko, bo potrzebują go alerty.
         tasks = [
-            every(panelOpen ? 2 : 3) { $0.readBasics() },
+            every(interval) { $0.readBasics() },
             every(panelOpen ? 10 : 60) { $0.disk = DiskReader.read() },
         ]
         guard panelOpen else { return }
@@ -37,8 +49,14 @@ final class Monitor {
         processes = nil
         memoryProcesses = nil
         let processReader = ProcessReader()
-        tasks.append(every(2) { monitor in
-            guard let top = await processReader.top(5), !Task.isCancelled else { return }
+        tasks.append(every(max(2, interval)) { monitor in
+            var top = await processReader.top(5)
+            if top == nil {
+                // Drugi odczyt od razu po pierwszym, żeby przy rzadkim odświeżaniu lista nie kazała na siebie czekać.
+                try? await Task.sleep(for: .seconds(2))
+                top = await processReader.top(5)
+            }
+            guard let top, !Task.isCancelled else { return }
             monitor.processes = top
         })
         if batteryCapacity == nil {

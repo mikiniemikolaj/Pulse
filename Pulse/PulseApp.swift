@@ -4,13 +4,15 @@ import SwiftUI
 @main
 @MainActor
 final class PulseApp: NSObject, NSApplicationDelegate {
-    private let monitor = Monitor()
+    private let settings = Settings()
+    private lazy var monitor = Monitor(settings: settings)
     private let state = PanelState()
     private let alerts = Alerts()
     private var closing: Task<Void, Never>?
     private var statusItem: NSStatusItem!
     private lazy var panel = makePanel()
     private var outsideClicks: Any?
+    private let icon = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Pulse")
 
     static func main() {
         let app = NSApplication.shared
@@ -22,14 +24,15 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Pulse")
             button.imagePosition = .imageLeading
             button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            button.toolTip = "Procesor i pamięć RAM"
+            button.toolTip = "Pulse"
             button.target = self
             button.action = #selector(togglePanel)
             button.sendAction(on: .leftMouseDown)
         }
+        updateTitle()
+        settings.onMenuBarChange = { [weak self] in self?.updateTitle() }
         monitor.onUpdate = { [weak self] in
             guard let self else { return }
             updateTitle()
@@ -46,8 +49,25 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     }
 
     private func updateTitle() {
-        let title = " \(Format.percent(monitor.cpu?.total))  \(Format.percent(monitor.memory?.percent))"
-        if statusItem.button?.title != title { statusItem.button?.title = title }
+        guard let button = statusItem.button else { return }
+        let items = settings.menuBarItems
+        let title = MenuBarItem.allCases.filter(items.contains).compactMap(text).joined(separator: "  ")
+        // Bez żadnego wybranego elementu zostaje ikona, bo inaczej nie byłoby w co kliknąć.
+        let showsIcon = items.contains(.icon) || title.isEmpty
+        if (button.image != nil) != showsIcon { button.image = showsIcon ? icon : nil }
+        let spaced = showsIcon && !title.isEmpty ? " " + title : title
+        if button.title != spaced { button.title = spaced }
+    }
+
+    private func text(for item: MenuBarItem) -> String? {
+        switch item {
+        case .icon: nil
+        case .cpu: "CPU \(Format.percent(monitor.cpu?.total))"
+        case .memory: "RAM \(Format.percent(monitor.memory?.percent))"
+        case .disk: "Dysk \(Format.disk(monitor.disk?.available))"
+        case .network: "↓ \(Format.speed(monitor.network?.download))"
+        case .battery: monitor.battery.map { "Bat. \($0.percent)%" }
+        }
     }
 
     @objc private func togglePanel() {
@@ -60,7 +80,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         closing?.cancel()
         let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = screen.visibleFrame
-        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts))
+        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts, settings: settings))
         panel.contentView = content
 
         // Przezroczyste okno sięga od paska menu do dołu ekranu, a treść trzyma się jego góry.

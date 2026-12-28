@@ -3,12 +3,13 @@ import SwiftUI
 
 struct ContentView: View {
     private enum Section: Int {
-        case cpu, memory, disk, network, battery
+        case cpu, memory, disk, network, battery, settings
     }
 
     let monitor: Monitor
     let panel: PanelState
     @Bindable var alerts: Alerts
+    @Bindable var settings: Settings
     /// Otwarta jest najwyżej jedna karta, żeby panel zawsze mieścił się na ekranie.
     @State private var openSection: Section? = .cpu
     @State private var loginItem = LoginItem()
@@ -86,8 +87,9 @@ struct ContentView: View {
                     DetailRow(label: "Cykle", value: battery.cycles.map(String.init) ?? "—")
                 }
             }
+            settingsCard
             footer
-                .entrance(5, isShown: panel.isShown)
+                .entrance(6, isShown: panel.isShown)
         }
         .padding(12)
         .frame(width: 340)
@@ -104,37 +106,74 @@ struct ContentView: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle("Alerty o obciążeniu, dysku i baterii", isOn: $alerts.isEnabled)
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-            if alerts.isEnabled, alerts.isBlocked {
-                Button("Powiadomienia są wyłączone. Otwórz ustawienia", action: alerts.openSettings)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.orange)
+    private var settingsCard: some View {
+        card(
+            .settings, "Ustawienia", icon: "gearshape.fill", color: .gray,
+            value: needsAttention ? "Wymaga uwagi" : "", valueColor: .orange
+        ) {
+            Text("W pasku menu").foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(spacing: 6), count: 3), spacing: 6) {
+                ForEach(MenuBarItem.allCases) { item in
+                    Chip(title: item.name, isOn: settings.menuBarItems.contains(item)) { settings.show(item, $0) }
+                }
             }
             HStack {
-                Toggle("Uruchamiaj przy logowaniu", isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
+                Text("Odświeżanie co").foregroundStyle(.secondary)
                 Spacer()
-                Button("Zakończ") { NSApp.terminate(nil) }
-                    .buttonStyle(.plain)
+                Picker("Odświeżanie co", selection: $settings.interval) {
+                    ForEach(Settings.intervals, id: \.self) { Text("\($0) s") }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
+            Divider()
+            switchRow("Alerty o obciążeniu, dysku i baterii", isOn: $alerts.isEnabled)
+            if alerts.isEnabled, alerts.isBlocked {
+                warning("Powiadomienia są wyłączone. Otwórz ustawienia", action: alerts.openSettings)
+            }
+            switchRow("Uruchamiaj przy logowaniu", isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
             if loginItem.needsApproval {
-                Button("macOS czeka na zgodę. Otwórz ustawienia") { SMAppService.openSystemSettingsLoginItems() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.orange)
+                warning("macOS czeka na zgodę. Otwórz ustawienia") { SMAppService.openSystemSettingsLoginItems() }
             } else if let error = loginItem.error {
                 Text(error).foregroundStyle(.orange)
             }
+        }
+        .font(.system(size: 12))
+        .onAppear(perform: alerts.refreshPermission)
+    }
+
+    private var needsAttention: Bool {
+        (alerts.isEnabled && alerts.isBlocked) || loginItem.needsApproval || loginItem.error != nil
+    }
+
+    private func switchRow(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.secondary)
+            Spacer()
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+    }
+
+    private func warning(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .foregroundStyle(.orange)
+    }
+
+    private var footer: some View {
+        HStack {
+            Spacer()
+            Button("Zakończ") { NSApp.terminate(nil) }
+                .buttonStyle(.plain)
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 6)
         .padding(.top, 2)
-        .onAppear(perform: alerts.refreshPermission)
     }
 
     private var pressure: (name: String, color: Color) {
@@ -185,6 +224,27 @@ struct ContentView: View {
     }
 }
 
+/// Mały przycisk, który włącza i wyłącza jeden element.
+private struct Chip: View {
+    let title: String
+    let isOn: Bool
+    let set: (Bool) -> Void
+
+    var body: some View {
+        Button { withAnimation(.easeOut(duration: 0.15)) { set(!isOn) } } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .foregroundStyle(isOn ? .white : .secondary)
+                .background(isOn ? AnyShapeStyle(.blue) : AnyShapeStyle(.primary.opacity(0.08)), in: .rect(cornerRadius: 7))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 /// Rozmyte tło takie jak w systemowych menu.
 private struct PanelBackground: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
@@ -201,5 +261,6 @@ private struct PanelBackground: NSViewRepresentable {
 #Preview {
     let panel = PanelState()
     panel.isShown = true
-    return ContentView(monitor: Monitor(), panel: panel, alerts: Alerts())
+    let settings = Settings()
+    return ContentView(monitor: Monitor(settings: settings), panel: panel, alerts: Alerts(), settings: settings)
 }
