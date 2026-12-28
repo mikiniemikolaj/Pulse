@@ -12,6 +12,10 @@ final class Monitor {
     private(set) var batteryCapacity: String?
     private(set) var processes: [ProcessUsage]?
 
+    private(set) var cpuHistory: [ChartPoint] = []
+    private(set) var downloadHistory: [ChartPoint] = []
+    private(set) var uploadHistory: [ChartPoint] = []
+
     /// Wywoływane po każdym odczycie procesora i pamięci.
     @ObservationIgnored var onUpdate: (() -> Void)?
 
@@ -42,11 +46,25 @@ final class Monitor {
 
     private func readBasics() {
         // Przy zmianie trybu dwa odczyty mogą wypaść tuż po sobie; wtedy zostaje poprzednia wartość.
-        if let usage = cpuReader.read() { cpu = usage }
+        if let usage = cpuReader.read() {
+            cpu = usage
+            add(usage.total, to: &cpuHistory)
+        }
         memory = MemoryReader.read()
-        if let usage = networkReader.read() { network = usage }
+        if let usage = networkReader.read() {
+            network = usage
+            add(usage.download, to: &downloadHistory)
+            add(usage.upload, to: &uploadHistory)
+        }
         battery = BatteryReader.read()
         onUpdate?()
+    }
+
+    private func add(_ value: Double, to history: inout [ChartPoint]) {
+        let now = Date.now
+        history.append(ChartPoint(time: now, value: value))
+        // Trochę ponad zakres wykresu, żeby linia zawsze sięgała lewej krawędzi.
+        history.removeAll { now.timeIntervalSince($0.time) > LineChart.span + 10 }
     }
 
     private func every(_ seconds: Double, _ action: @escaping @MainActor (Monitor) async -> Void) -> Task<Void, Never> {

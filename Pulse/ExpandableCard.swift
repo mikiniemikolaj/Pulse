@@ -68,9 +68,14 @@ struct ExpandableCard<Details: View>: View {
 struct DetailRow: View {
     let label: String
     let value: String
+    /// Kolor kropki, która łączy wiersz z częścią wykresu.
+    var color: Color?
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
+            if let color {
+                Circle().fill(color).frame(width: 7, height: 7)
+            }
             Text(label).foregroundStyle(.secondary)
             Spacer(minLength: 8)
             Text(value).monospacedDigit()

@@ -12,6 +12,8 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 8) {
             card(.cpu, "Procesor", icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total)) {
+                LineChart(points: monitor.cpuHistory, maximum: 100, color: .blue)
+                    .frame(height: 52)
                 DetailRow(label: "Aplikacje", value: Format.percent(monitor.cpu?.user))
                 DetailRow(label: "System", value: Format.percent(monitor.cpu?.system))
                 Divider()
@@ -26,22 +28,37 @@ struct ContentView: View {
                 }
             }
             card(.memory, "Pamięć RAM", icon: "memorychip", color: .purple, value: Format.memory(monitor.memory?.used)) {
-                DetailRow(label: "Aplikacje", value: Format.memory(monitor.memory?.app))
-                DetailRow(label: "Rezydentna", value: Format.memory(monitor.memory?.wired))
-                DetailRow(label: "Skompresowana", value: Format.memory(monitor.memory?.compressed))
+                if let memory = monitor.memory {
+                    SegmentBar(parts: [
+                        part(memory.app, of: memory.total, .purple),
+                        part(memory.wired, of: memory.total, .pink),
+                        part(memory.compressed, of: memory.total, .orange),
+                    ])
+                }
+                DetailRow(label: "Aplikacje", value: Format.memory(monitor.memory?.app), color: .purple)
+                DetailRow(label: "Rezydentna", value: Format.memory(monitor.memory?.wired), color: .pink)
+                DetailRow(label: "Skompresowana", value: Format.memory(monitor.memory?.compressed), color: .orange)
                 DetailRow(label: "Razem w Macu", value: Format.memory(monitor.memory?.total))
             }
             card(.disk, "Dysk", icon: "internaldrive", color: .teal, value: "\(Format.disk(monitor.disk?.available)) wolne") {
-                DetailRow(label: "Zajęte", value: Format.disk(monitor.disk?.used))
+                if let disk = monitor.disk {
+                    SegmentBar(parts: [part(disk.used, of: disk.total, .teal)])
+                }
+                DetailRow(label: "Zajęte", value: Format.disk(monitor.disk?.used), color: .teal)
                 DetailRow(label: "Fizycznie wolne", value: Format.disk(monitor.disk?.free))
                 DetailRow(label: "Pojemność", value: Format.disk(monitor.disk?.total))
             }
             card(.network, "Sieć", icon: "network", color: .green, value: "↓ \(Format.speed(monitor.network?.download))") {
-                DetailRow(label: "Pobieranie", value: Format.speed(monitor.network?.download))
-                DetailRow(label: "Wysyłanie", value: Format.speed(monitor.network?.upload))
+                DetailRow(label: "Pobieranie", value: Format.speed(monitor.network?.download), color: .green)
+                LineChart(points: monitor.downloadHistory, color: .green)
+                    .frame(height: 38)
+                DetailRow(label: "Wysyłanie", value: Format.speed(monitor.network?.upload), color: .indigo)
+                LineChart(points: monitor.uploadHistory, color: .indigo)
+                    .frame(height: 38)
             }
             if let battery = monitor.battery {
                 card(.battery, "Bateria", icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent", color: .orange, value: "\(battery.percent)%") {
+                    SegmentBar(parts: [.init(fraction: Double(battery.percent) / 100, color: .orange)])
                     DetailRow(label: "Stan", value: battery.isCharging ? "ładowanie" : battery.isPluggedIn ? "zasilacz" : "na baterii")
                     if let minutes = battery.minutesLeft {
                         DetailRow(label: battery.isCharging ? "Do pełna" : "Pozostało", value: "\(minutes / 60) h \(minutes % 60) min")
@@ -64,6 +81,10 @@ struct ContentView: View {
         .padding(.horizontal, 24)
         .padding(.top, 6)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func part(_ value: UInt64, of total: UInt64, _ color: Color) -> SegmentBar.Part {
+        .init(fraction: Double(value) / Double(total), color: color)
     }
 
     private func card(
