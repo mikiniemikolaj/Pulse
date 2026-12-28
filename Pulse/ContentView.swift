@@ -7,6 +7,8 @@ struct ContentView: View {
     @State private var disk: DiskUsage?
     @State private var networkReader = NetworkReader()
     @State private var network: NetworkUsage?
+    @State private var battery: BatteryStatus?
+    @State private var batteryCapacity: String?
 
     var body: some View {
         VStack(spacing: 28) {
@@ -30,6 +32,13 @@ struct ContentView: View {
                 value: "↓ \(speed(network?.download))",
                 details: "wysyłanie ↑ \(speed(network?.upload))"
             )
+            if let battery {
+                StatView(
+                    title: "Bateria", icon: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
+                    value: "\(battery.percent)%",
+                    details: "\(batteryState(battery)) · pojemność \(batteryCapacity ?? "—") · cykle \(battery.cycles.map(String.init) ?? "—")"
+                )
+            }
         }
         .padding(30)
         .frame(minWidth: 440)
@@ -38,6 +47,7 @@ struct ContentView: View {
                 cpu = cpuReader.read()
                 memory = MemoryReader.read()
                 network = networkReader.read()
+                battery = BatteryReader.read()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -47,6 +57,9 @@ struct ContentView: View {
                 disk = DiskReader.read()
                 try? await Task.sleep(for: .seconds(10))
             }
+        }
+        .task {
+            batteryCapacity = await BatteryReader.maximumCapacity()
         }
     }
 
@@ -63,6 +76,12 @@ struct ContentView: View {
     private func diskSize(_ bytes: UInt64?) -> String {
         guard let bytes else { return "—" }
         return (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(1))) + " GB"
+    }
+
+    private func batteryState(_ battery: BatteryStatus) -> String {
+        let state = battery.isCharging ? "ładowanie" : battery.isPluggedIn ? "zasilacz" : "na baterii"
+        guard let minutes = battery.minutesLeft else { return state }
+        return "\(state), jeszcze \(minutes / 60) h \(minutes % 60) min"
     }
 
     private func speed(_ bytesPerSecond: Double?) -> String {
