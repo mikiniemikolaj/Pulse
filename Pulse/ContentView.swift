@@ -10,6 +10,7 @@ struct ContentView: View {
     let panel: PanelState
     @Bindable var alerts: Alerts
     @Bindable var settings: Settings
+    @Bindable var hotKey: HotKey
     /// Otwarta jest najwyżej jedna karta, żeby panel zawsze mieścił się na ekranie.
     @State private var openSection: Section? = .cpu
     @State private var loginItem = LoginItem()
@@ -149,6 +150,10 @@ struct ContentView: View {
             if alerts.isEnabled, alerts.isBlocked {
                 warning(tr("Powiadomienia są wyłączone. Otwórz ustawienia", "Notifications are off. Open settings"), action: alerts.openSettings)
             }
+            switchRow(tr("Skrót \(HotKey.label) otwiera panel", "\(HotKey.label) opens the panel"), isOn: $hotKey.isEnabled)
+            if hotKey.isUnavailable {
+                Text(tr("Ten skrót zajęła inna aplikacja", "Another app is using this shortcut")).foregroundStyle(.orange)
+            }
             switchRow(tr("Uruchamiaj przy logowaniu", "Open at login"), isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
             if loginItem.needsApproval {
                 warning(tr("macOS czeka na zgodę. Otwórz ustawienia", "macOS needs your approval. Open settings")) { SMAppService.openSystemSettingsLoginItems() }
@@ -279,5 +284,5 @@ private struct PanelBackground: NSViewRepresentable {
     let panel = PanelState()
     panel.isShown = true
     let settings = Settings.shared
-    return ContentView(monitor: Monitor(settings: settings), panel: panel, alerts: Alerts(), settings: settings)
+    return ContentView(monitor: Monitor(settings: settings), panel: panel, alerts: Alerts(), settings: settings, hotKey: HotKey())
 }

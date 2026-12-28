@@ -8,6 +8,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     private lazy var monitor = Monitor(settings: settings)
     private let state = PanelState()
     private let alerts = Alerts()
+    private let hotKey = HotKey()
     private var closing: Task<Void, Never>?
     private var statusItem: NSStatusItem!
     private lazy var panel = makePanel()
@@ -39,6 +40,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
             alerts.check(monitor)
         }
         alerts.start()
+        hotKey.start { [weak self] in self?.togglePanel() }
         monitor.start(panelOpen: false)
     }
 
@@ -80,7 +82,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         closing?.cancel()
         let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = screen.visibleFrame
-        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts, settings: settings))
+        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts, settings: settings, hotKey: hotKey))
         panel.contentView = content
 
         // Przezroczyste okno sięga od paska menu do dołu ekranu, a treść trzyma się jego góry.
