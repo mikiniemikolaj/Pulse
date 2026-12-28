@@ -26,12 +26,15 @@ final class Monitor {
     /// Przy zamkniętym panelu czytamy tylko to, co widać w pasku menu, żeby Pulse sam nie obciążał Maca.
     func start(panelOpen: Bool) {
         tasks.forEach { $0.cancel() }
-        tasks = [every(panelOpen ? 2 : 3) { $0.readBasics() }]
+        // Dysk czytamy też przy zamkniętym panelu, tylko rzadko, bo potrzebują go alerty.
+        tasks = [
+            every(panelOpen ? 2 : 3) { $0.readBasics() },
+            every(panelOpen ? 10 : 60) { $0.disk = DiskReader.read() },
+        ]
         guard panelOpen else { return }
 
         processes = nil
         let processReader = ProcessReader()
-        tasks.append(every(10) { $0.disk = DiskReader.read() })
         tasks.append(every(2) { monitor in
             guard let top = await processReader.top(5), !Task.isCancelled else { return }
             monitor.processes = top

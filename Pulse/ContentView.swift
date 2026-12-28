@@ -8,6 +8,7 @@ struct ContentView: View {
 
     let monitor: Monitor
     let panel: PanelState
+    @Bindable var alerts: Alerts
     /// Otwarta jest najwyżej jedna karta, żeby panel zawsze mieścił się na ekranie.
     @State private var openSection: Section? = .cpu
     @State private var loginItem = LoginItem()
@@ -111,6 +112,14 @@ struct ContentView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Toggle("Alerty o obciążeniu, dysku i baterii", isOn: $alerts.isEnabled)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            if alerts.isEnabled, alerts.isBlocked {
+                Button("Powiadomienia są wyłączone. Otwórz ustawienia", action: alerts.openSettings)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.orange)
+            }
             HStack {
                 Toggle("Uruchamiaj przy logowaniu", isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.set))
                     .toggleStyle(.switch)
@@ -131,6 +140,7 @@ struct ContentView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 6)
         .padding(.top, 2)
+        .onAppear(perform: alerts.refreshPermission)
     }
 
     private var pressure: (name: String, color: Color) {
@@ -183,5 +193,5 @@ private struct PanelBackground: NSViewRepresentable {
 #Preview {
     let panel = PanelState()
     panel.isShown = true
-    return ContentView(monitor: Monitor(), panel: panel)
+    return ContentView(monitor: Monitor(), panel: panel, alerts: Alerts())
 }

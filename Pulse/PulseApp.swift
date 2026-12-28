@@ -6,6 +6,7 @@ import SwiftUI
 final class PulseApp: NSObject, NSApplicationDelegate {
     private let monitor = Monitor()
     private let state = PanelState()
+    private let alerts = Alerts()
     private var closing: Task<Void, Never>?
     private var statusItem: NSStatusItem!
     private lazy var panel = makePanel()
@@ -29,7 +30,12 @@ final class PulseApp: NSObject, NSApplicationDelegate {
             button.action = #selector(togglePanel)
             button.sendAction(on: .leftMouseDown)
         }
-        monitor.onUpdate = { [weak self] in self?.updateTitle() }
+        monitor.onUpdate = { [weak self] in
+            guard let self else { return }
+            updateTitle()
+            alerts.check(monitor)
+        }
+        alerts.start()
         monitor.start(panelOpen: false)
     }
 
@@ -54,7 +60,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         closing?.cancel()
         let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = screen.visibleFrame
-        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state))
+        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts))
         panel.contentView = content
 
         // Przezroczyste okno sięga od paska menu do dołu ekranu, a treść trzyma się jego góry.
