@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var network: NetworkUsage?
     @State private var battery: BatteryStatus?
     @State private var batteryCapacity: String?
+    @State private var processReader = ProcessReader()
+    @State private var processes: [ProcessUsage]?
 
     var body: some View {
         VStack(spacing: 28) {
@@ -39,6 +41,7 @@ struct ContentView: View {
                     details: "\(batteryState(battery)) · pojemność \(batteryCapacity ?? "—") · cykle \(battery.cycles.map(String.init) ?? "—")"
                 )
             }
+            ProcessList(processes: processes)
         }
         .padding(30)
         .frame(minWidth: 440)
@@ -56,6 +59,12 @@ struct ContentView: View {
             while !Task.isCancelled {
                 disk = DiskReader.read()
                 try? await Task.sleep(for: .seconds(10))
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                if let top = await processReader.top(5) { processes = top }
+                try? await Task.sleep(for: .seconds(3))
             }
         }
         .task {
@@ -108,6 +117,30 @@ private struct StatView: View {
                 .foregroundStyle(.secondary)
         }
         .monospacedDigit()
+    }
+}
+
+private struct ProcessList: View {
+    let processes: [ProcessUsage]?
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Label("Najbardziej obciążają procesor", systemImage: "list.number")
+                .foregroundStyle(.secondary)
+            if let processes {
+                ForEach(processes) { process in
+                    HStack {
+                        Text(process.name)
+                        Spacer()
+                        Text(process.cpu.formatted(.number.precision(.fractionLength(1))) + "%")
+                            .monospacedDigit()
+                    }
+                }
+            } else {
+                Text("Mierzę…")
+            }
+        }
+        .frame(maxWidth: 300)
     }
 }
 
