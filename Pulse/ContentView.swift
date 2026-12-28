@@ -1,24 +1,29 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var reader = CPUReader()
+    @State private var cpuReader = CPUReader()
     @State private var cpu: CPUUsage?
+    @State private var memory: MemoryUsage?
 
     var body: some View {
-        VStack(spacing: 6) {
-            Label("Procesor", systemImage: "cpu")
-                .foregroundStyle(.secondary)
-            Text(percent(cpu?.total))
-                .font(.system(size: 44, weight: .semibold, design: .rounded))
-            Text("aplikacje \(percent(cpu?.user)) · system \(percent(cpu?.system))")
-                .foregroundStyle(.secondary)
+        VStack(spacing: 28) {
+            StatView(
+                title: "Procesor", icon: "cpu",
+                value: percent(cpu?.total),
+                details: "aplikacje \(percent(cpu?.user)) · system \(percent(cpu?.system))"
+            )
+            StatView(
+                title: "Pamięć RAM", icon: "memorychip",
+                value: gigabytes(memory?.used),
+                details: "aplikacje \(gigabytes(memory?.app)) · rezydentna \(gigabytes(memory?.wired)) · skompresowana \(gigabytes(memory?.compressed))"
+            )
         }
-        .monospacedDigit()
         .padding(30)
-        .frame(minWidth: 280)
+        .frame(minWidth: 440)
         .task {
             while !Task.isCancelled {
-                cpu = reader.read()
+                cpu = cpuReader.read()
+                memory = MemoryReader.read()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -26,6 +31,30 @@ struct ContentView: View {
 
     private func percent(_ value: Double?) -> String {
         value.map { "\(Int($0.rounded()))%" } ?? "—"
+    }
+
+    private func gigabytes(_ bytes: UInt64?) -> String {
+        guard let bytes else { return "—" }
+        return (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(2))) + " GB"
+    }
+}
+
+private struct StatView: View {
+    let title: String
+    let icon: String
+    let value: String
+    let details: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Label(title, systemImage: icon)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 44, weight: .semibold, design: .rounded))
+            Text(details)
+                .foregroundStyle(.secondary)
+        }
+        .monospacedDigit()
     }
 }
 
