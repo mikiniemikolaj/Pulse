@@ -9,6 +9,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     private let state = PanelState()
     private let alerts = Alerts()
     private let hotKey = HotKey()
+    private let updater = Updater()
     private var closing: Task<Void, Never>?
     private var statusItem: NSStatusItem!
     private lazy var panel = makePanel()
@@ -41,6 +42,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
             alerts.check(monitor)
         }
         alerts.start()
+        updater.start()
         hotKey.start { [weak self] in self?.togglePanel() }
         monitor.start(panelOpen: false)
         watchScreen(NSWorkspace.screensDidSleepNotification, isAsleep: true)
@@ -106,7 +108,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         closing?.cancel()
         let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
         let area = screen.visibleFrame
-        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts, settings: settings, hotKey: hotKey))
+        let content = NSHostingView(rootView: ContentView(monitor: monitor, panel: state, alerts: alerts, settings: settings, hotKey: hotKey, updater: updater))
         panel.contentView = content
 
         let width = content.fittingSize.width
@@ -116,6 +118,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         state.isShown = true
         button.highlight(true)
         monitor.start(panelOpen: true)
+        updater.checkIfStale()
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.closePanel() }
         }

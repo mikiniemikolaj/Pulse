@@ -11,11 +11,17 @@ struct ContentView: View {
     @Bindable var alerts: Alerts
     @Bindable var settings: Settings
     @Bindable var hotKey: HotKey
+    let updater: Updater
     @State private var openSection: Section? = .cpu
     @State private var loginItem = LoginItem()
 
     var body: some View {
         VStack(spacing: 8) {
+            if let release = updater.available {
+                UpdateBanner(updater: updater, release: release)
+                    .entrance(0, isShown: panel.isShown)
+                    .transition(.opacity)
+            }
             card(
                 .cpu, tr("Procesor", "Processor"), icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total),
                 valueColor: .load(monitor.cpu?.total ?? 0, normal: .primary)
@@ -94,6 +100,7 @@ struct ContentView: View {
             footer
                 .entrance(6, isShown: panel.isShown)
         }
+        .animation(.spring(duration: 0.42, bounce: 0.22), value: updater.available)
         .padding(12)
         .frame(width: 340)
         .background(PanelBackground())
@@ -280,5 +287,5 @@ private struct PanelBackground: NSViewRepresentable {
     let panel = PanelState()
     panel.isShown = true
     let settings = Settings.shared
-    return ContentView(monitor: Monitor(settings: settings), panel: panel, alerts: Alerts(), settings: settings, hotKey: HotKey())
+    return ContentView(monitor: Monitor(settings: settings), panel: panel, alerts: Alerts(), settings: settings, hotKey: HotKey(), updater: Updater())
 }

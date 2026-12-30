@@ -43,7 +43,11 @@ ditto /tmp/pulse-build/Build/Products/Release/Pulse.app /Applications/Pulse.app
 
 Użycie procesora przez proces liczy się tak jak w Monitorze aktywności: 100% to jeden w pełni zajęty rdzeń.
 
-Pulse nie wysyła żadnych danych. Wszystko zostaje na Twoim Macu.
+Odczyty zostają na Twoim Macu i Pulse nigdzie ich nie wysyła. Z internetem łączy się tylko po to, żeby sprawdzić na GitHubie, czy jest nowsza wersja, i ją pobrać.
+
+## Aktualizacje
+
+Gdy na GitHubie pojawi się nowsze wydanie, w panelu pokaże się pasek z przyciskiem **Aktualizuj**. Jedno kliknięcie pobiera plik, sprawdza go, podmienia aplikację i uruchamia ją ponownie.
 
 ## Testy
 
