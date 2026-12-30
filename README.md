@@ -52,3 +52,7 @@ Gdy na GitHubie pojawi się nowsze wydanie, w panelu pokaże się pasek z przyci
 ## Testy
 
 **Product → Test** (<kbd>⌘</kbd> <kbd>U</kbd>) sprawdza obliczenia odczytów, zapis liczb i reguły alertów.
+
+## Licencja
+
+Pulse możesz za darmo pobierać i używać. Kopiowanie, przerabianie i dalsze udostępnianie wymaga zgody autora. Szczegóły są w pliku [LICENSE](LICENSE).
