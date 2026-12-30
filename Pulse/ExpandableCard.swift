@@ -8,7 +8,7 @@ struct ExpandableCard<Details: View>: View {
     let valueColor: Color
     let isOpen: Bool
     let toggle: () -> Void
-    @ViewBuilder let details: Details
+    @ViewBuilder let details: () -> Details
 
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,19 +23,17 @@ struct ExpandableCard<Details: View>: View {
             .buttonStyle(.plain)
             .accessibilityValue("\(value), \(isOpen ? tr("rozwinięte", "expanded") : tr("zwinięte", "collapsed"))")
 
-            details
-                .padding([.horizontal, .bottom], 12)
-                .padding(.top, 2)
-                .fixedSize(horizontal: false, vertical: true)
-                .scaleEffect(isOpen || reduceMotion ? 1 : 0.94, anchor: .top)
-                .opacity(isOpen ? 1 : 0)
-                .frame(height: isOpen ? nil : 0, alignment: .top)
-                .clipped()
-                .allowsHitTesting(isOpen)
-                .accessibilityHidden(!isOpen)
+            if isOpen {
+                details()
+                    .padding([.horizontal, .bottom], 12)
+                    .padding(.top, 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.94, anchor: .top).combined(with: .opacity))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.primary.opacity(isOpen || isHovered ? 0.09 : 0.05), in: .rect(cornerRadius: 14))
+        .clipShape(.rect(cornerRadius: 14))
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.15)) { isHovered = hovering }
         }
@@ -55,8 +53,6 @@ struct ExpandableCard<Details: View>: View {
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
-                .contentTransition(.opacity)
-                .animation(.easeOut(duration: 0.2), value: value)
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.tertiary)

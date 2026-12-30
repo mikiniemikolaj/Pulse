@@ -231,7 +231,7 @@ struct ContentView: View {
 
     private func card(
         _ section: Section, _ title: String, icon: String, color: Color, value: String, valueColor: Color = .primary,
-        @ViewBuilder details: () -> some View
+        @ViewBuilder details: @escaping () -> some View
     ) -> some View {
         ExpandableCard(
             title: title, icon: icon, color: color, value: value, valueColor: valueColor,

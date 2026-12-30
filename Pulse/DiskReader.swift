@@ -9,6 +9,8 @@ struct DiskUsage: Equatable {
 }
 
 enum DiskReader {
+    static func current() async -> DiskUsage? { read() }
+
     static func read() -> DiskUsage? {
         let url = URL(fileURLWithPath: "/System/Volumes/Data")
         guard let values = try? url.resourceValues(forKeys: [

@@ -16,18 +16,19 @@ struct LineChart: View {
     @State private var pointerX: CGFloat?
 
     var body: some View {
-        Canvas { context, size in
-            guard points.count > 1 else { return }
+        GeometryReader { geometry in
+            let size = geometry.size
             let line = positions(in: size)
-            var stroke = Path()
-            stroke.addLines(line)
-            var area = stroke
-            area.addLine(to: CGPoint(x: line[line.count - 1].x, y: size.height))
-            area.addLine(to: CGPoint(x: line[0].x, y: size.height))
-
-            let fill = Gradient(colors: [color.opacity(0.4), color.opacity(0.03)])
-            context.fill(area, with: .linearGradient(fill, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-            context.stroke(stroke, with: .color(color), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            if line.count > 1 {
+                Path { path in
+                    path.addLines(line)
+                    path.addLine(to: CGPoint(x: line[line.count - 1].x, y: size.height))
+                    path.addLine(to: CGPoint(x: line[0].x, y: size.height))
+                }
+                .fill(LinearGradient(colors: [color.opacity(0.4), color.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                Path { $0.addLines(line) }
+                    .stroke(color, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            }
         }
         .background(.primary.opacity(0.04))
         .clipShape(.rect(cornerRadius: 8))
@@ -112,7 +113,7 @@ struct CoreBars: View {
                 .help("\(tr("Rdzeń", "Core")) \(index + 1): \(Format.percent(loads[index]))")
             }
         }
-        .animation(.smooth(duration: 0.6), value: loads)
+        .animation(.smooth(duration: 0.35), value: loads)
         .accessibilityHidden(true)
     }
 }
@@ -139,7 +140,7 @@ struct SegmentBar: View {
                         .frame(width: geometry.size.width * min(max(parts[index].fraction, 0), 1))
                 }
             }
-            .animation(.smooth(duration: 0.6), value: parts.map(\.fraction))
+            .animation(.smooth(duration: 0.35), value: parts.map(\.fraction))
         }
         .frame(height: 9)
         .background(.primary.opacity(0.1))

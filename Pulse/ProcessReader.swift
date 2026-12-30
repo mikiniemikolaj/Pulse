@@ -14,16 +14,14 @@ struct ProcessMemory: Equatable, Identifiable {
 }
 
 actor ProcessReader {
-    private struct Entry {
-        let name: String
-        let seconds: Double
-    }
-
-    private var previous: [Int32: Entry] = [:]
+    private var previous: [Int32: Double] = [:]
     private var previousTime: ContinuousClock.Instant?
+    private var system: [Int32: UInt64] = [:]
+    private var systemTime: ContinuousClock.Instant?
 
     func top(_ limit: Int) -> [ProcessUsage]? {
-        guard let current = entries() else { return nil }
+        guard let output = run("/bin/ps", ["-Aco", "pid=,time="]) else { return nil }
+        let current = Self.times(output)
         let now = ContinuousClock.now
         defer {
             previous = current
@@ -33,43 +31,75 @@ actor ProcessReader {
         let elapsed = (now - previousTime) / .seconds(1)
         guard elapsed > 0 else { return nil }
 
-        let usage = current.compactMap { pid, new -> ProcessUsage? in
-            guard let old = previous[pid], old.name == new.name, new.seconds >= old.seconds else { return nil }
-            return ProcessUsage(id: pid, name: new.name, cpu: (new.seconds - old.seconds) / elapsed * 100)
+        return Self.largest(limit, of: Self.growth(from: previous, to: current)).map { pid, seconds in
+            ProcessUsage(id: pid, name: name(of: pid) ?? "PID \(pid)", cpu: seconds / elapsed * 100)
         }
-        return Array(usage.sorted { $0.cpu > $1.cpu }.prefix(limit))
     }
 
-    private func entries() -> [Int32: Entry]? {
-        guard let output = run("/bin/ps", ["-Aceo", "pid=,time=,comm="]) else { return nil }
-        var result: [Int32: Entry] = [:]
-        for line in output.split(separator: "\n") {
-            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-            guard parts.count == 3, let pid = Int32(parts[0]), let seconds = Self.seconds(parts[1]) else { continue }
-            result[pid] = Entry(name: parts[2].trimmingCharacters(in: .whitespaces), seconds: seconds)
+    func topMemory(_ limit: Int) -> [ProcessMemory]? {
+        let own = ownMemory()
+        if systemTime.map({ ContinuousClock.now - $0 > .seconds(30) }) ?? true,
+           let output = run("/usr/bin/top", ["-l", "1", "-o", "mem", "-n", "\(limit * 2)", "-stats", "pid,mem"]) {
+            system = Self.memory(output)
+            systemTime = .now
+        }
+        let all = own.merging(system.filter { name(of: $0.key) != nil }) { own, _ in own }
+        guard !all.isEmpty else { return nil }
+        return Self.largest(limit, of: all).map { pid, bytes in
+            ProcessMemory(id: pid, name: name(of: pid) ?? "PID \(pid)", bytes: bytes)
+        }
+    }
+
+    private func ownMemory() -> [Int32: UInt64] {
+        var pids = [Int32](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
+        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
+        var result: [Int32: UInt64] = [:]
+        for pid in pids.prefix(Int(max(count, 0))) where pid > 0 {
+            var info = rusage_info_v0()
+            let status = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V0, $0) }
+            }
+            if status == 0 { result[pid] = info.ri_phys_footprint }
         }
         return result
     }
 
-    func topMemory(_ limit: Int) -> [ProcessMemory]? {
-        guard let output = run("/usr/bin/top", ["-l", "1", "-o", "mem", "-n", "\(limit)", "-stats", "pid,mem,command"])
-        else { return nil }
-        let rows = output.split(separator: "\n").drop { !$0.hasPrefix("PID") }.dropFirst()
-        let usage = rows.compactMap { line -> ProcessMemory? in
-            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-            guard parts.count == 3, let pid = Int32(parts[0]), let bytes = Self.bytes(parts[1]) else { return nil }
-            return ProcessMemory(id: pid, name: parts[2].trimmingCharacters(in: .whitespaces), bytes: bytes)
-        }
-        guard !usage.isEmpty else { return nil }
+    private func name(of pid: Int32) -> String? {
+        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+        return String(cString: path).split(separator: "/").last.map(String.init)
+    }
 
-        var names: [Int32: String] = [:]
-        let pids = usage.map { String($0.id) }.joined(separator: ",")
-        for line in (run("/bin/ps", ["-co", "pid=,comm=", "-p", pids]) ?? "").split(separator: "\n") {
-            let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
-            guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
-            names[pid] = parts[1].trimmingCharacters(in: .whitespaces)
+    static func growth(from old: [Int32: Double], to new: [Int32: Double]) -> [Int32: Double] {
+        var result: [Int32: Double] = [:]
+        for (pid, seconds) in new {
+            if let before = old[pid], seconds >= before { result[pid] = seconds - before }
         }
-        return usage.map { ProcessMemory(id: $0.id, name: names[$0.id] ?? $0.name, bytes: $0.bytes) }
+        return result
+    }
+
+    static func largest<Value: Comparable>(_ limit: Int, of values: [Int32: Value]) -> [(key: Int32, value: Value)] {
+        Array(values.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(limit))
+    }
+
+    static func times(_ output: String) -> [Int32: Double] {
+        var result: [Int32: Double] = [:]
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            guard parts.count == 2, let pid = Int32(parts[0]), let seconds = seconds(parts[1]) else { continue }
+            result[pid] = seconds
+        }
+        return result
+    }
+
+    static func memory(_ output: String) -> [Int32: UInt64] {
+        var result: [Int32: UInt64] = [:]
+        for line in output.split(separator: "\n").drop(while: { !$0.hasPrefix("PID") }).dropFirst() {
+            let parts = line.split(separator: " ")
+            guard parts.count == 2, let pid = Int32(parts[0]), let bytes = bytes(parts[1]) else { continue }
+            result[pid] = bytes
+        }
+        return result
     }
 
     private func run(_ path: String, _ arguments: [String]) -> String? {

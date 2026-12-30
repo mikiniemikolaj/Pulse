@@ -13,6 +13,8 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private lazy var panel = makePanel()
     private var outsideClicks: Any?
+    private var shownText: String?
+    private var showedIcon = false
     private let icon = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Pulse")
 
     static func main() {
@@ -25,8 +27,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.imagePosition = .imageLeading
-            button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            button.imagePosition = .imageOnly
             button.toolTip = "Pulse"
             button.target = self
             button.action = #selector(togglePanel)
@@ -42,6 +43,14 @@ final class PulseApp: NSObject, NSApplicationDelegate {
         alerts.start()
         hotKey.start { [weak self] in self?.togglePanel() }
         monitor.start(panelOpen: false)
+        watchScreen(NSWorkspace.screensDidSleepNotification, isAsleep: true)
+        watchScreen(NSWorkspace.screensDidWakeNotification, isAsleep: false)
+    }
+
+    private func watchScreen(_ name: Notification.Name, isAsleep: Bool) {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.monitor.screenIsAsleep = isAsleep }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -52,11 +61,28 @@ final class PulseApp: NSObject, NSApplicationDelegate {
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         let items = settings.menuBarItems
-        let title = MenuBarItem.allCases.filter(items.contains).compactMap(text).joined(separator: "  ")
-        let showsIcon = items.contains(.icon) || title.isEmpty
-        if (button.image != nil) != showsIcon { button.image = showsIcon ? icon : nil }
-        let spaced = showsIcon && !title.isEmpty ? " " + title : title
-        if button.title != spaced { button.title = spaced }
+        let text = MenuBarItem.allCases.filter(items.contains).compactMap(text).joined(separator: "  ")
+        let showsIcon = items.contains(.icon) || text.isEmpty
+        guard text != shownText || showsIcon != showedIcon else { return }
+        shownText = text
+        showedIcon = showsIcon
+        button.image = menuBarImage(text, icon: showsIcon ? icon : nil)
+        button.setAccessibilityLabel(text.isEmpty ? "Pulse" : "Pulse, \(text)")
+    }
+
+    private func menuBarImage(_ text: String, icon: NSImage?) -> NSImage {
+        let label = NSAttributedString(string: text, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)])
+        let labelSize = label.size()
+        let iconSize = icon?.size ?? .zero
+        let gap: CGFloat = icon == nil || text.isEmpty ? 0 : 5
+        let size = NSSize(width: ceil(iconSize.width + gap + labelSize.width), height: 18)
+        let image = NSImage(size: size, flipped: false) { area in
+            icon?.draw(in: NSRect(x: 0, y: (area.height - iconSize.height) / 2, width: iconSize.width, height: iconSize.height))
+            label.draw(at: NSPoint(x: iconSize.width + gap, y: (area.height - labelSize.height) / 2))
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     private func text(for item: MenuBarItem) -> String? {

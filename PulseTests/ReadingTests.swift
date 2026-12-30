@@ -94,6 +94,23 @@ struct ProcessTests {
         #expect(ProcessReader.bytes(text[...]) == bytes)
     }
 
+    @Test func czytaListęZPs() {
+        #expect(ProcessReader.times("    1   0:02.50\n 3344 1:00:00.00\nbłąd\n") == [1: 2.5, 3344: 3_600])
+    }
+
+    @Test func czytaListęZTop() {
+        let output = "Processes: 900 total\nPhysMem: 15G used\n\nPID    MEM  \n608    677M+\n61509* 1G   \n99     2G   \n"
+        #expect(ProcessReader.memory(output) == [608: 709_885_952, 99: 2_147_483_648])
+    }
+
+    @Test func liczyPrzyrostTylkoZnanychProcesów() {
+        #expect(ProcessReader.growth(from: [1: 2, 2: 5, 3: 1], to: [1: 3.5, 2: 0.5, 4: 9]) == [1: 1.5])
+    }
+
+    @Test func wybieraNajwiększe() {
+        #expect(ProcessReader.largest(2, of: [7: 1, 3: 9, 5: 9, 1: 0]).map(\.key) == [3, 5])
+    }
+
     @Test func odrzucaNieznanyZapis() {
         #expect(ProcessReader.seconds("abc") == nil)
         #expect(ProcessReader.bytes("N/A") == nil)

@@ -49,11 +49,12 @@ final class NetworkReader {
         var cursor = list
         while let entry = cursor?.pointee {
             cursor = entry.ifa_next
-            guard entry.ifa_addr?.pointee.sa_family == UInt8(AF_LINK) else { continue }
+            guard let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK),
+                  strncmp(entry.ifa_name, "en", 2) == 0 else { continue }
             let name = String(cString: entry.ifa_name)
-            guard name.hasPrefix("en") else { continue }
+            let index = address.withMemoryRebound(to: sockaddr_dl.self, capacity: 1) { Int32($0.pointee.sdl_index) }
 
-            var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, Int32(if_nametoindex(name)), IFDATA_GENERAL]
+            var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, index, IFDATA_GENERAL]
             var data = ifmibdata()
             var size = MemoryLayout<ifmibdata>.size
             guard sysctl(&mib, u_int(mib.count), &data, &size, nil, 0) == 0 else { continue }

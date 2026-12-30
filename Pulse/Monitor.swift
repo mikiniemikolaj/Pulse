@@ -22,6 +22,9 @@ final class Monitor {
     @ObservationIgnored private let networkReader = NetworkReader()
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private var panelOpen = false
+    @ObservationIgnored var screenIsAsleep = false {
+        didSet { if screenIsAsleep != oldValue { start(panelOpen: panelOpen) } }
+    }
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     init(settings: Settings) {
@@ -34,11 +37,11 @@ final class Monitor {
 
     func start(panelOpen: Bool) {
         self.panelOpen = panelOpen
-        let interval = Double(settings.interval)
+        let interval = Double(screenIsAsleep ? max(settings.interval, 10) : settings.interval)
         tasks.forEach { $0.cancel() }
         tasks = [
             every(interval) { $0.readBasics() },
-            every(panelOpen ? 10 : 60) { $0.disk = DiskReader.read() },
+            every(panelOpen ? 10 : 60) { $0.disk = await DiskReader.current() },
         ]
         guard panelOpen else { return }
 
@@ -55,7 +58,7 @@ final class Monitor {
         processes = nil
         let reader = ProcessReader()
         _ = await reader.top(5)
-        var pause = 2
+        var pause = 1
         while true {
             try? await Task.sleep(for: .seconds(pause))
             guard !Task.isCancelled else { return }
@@ -77,13 +80,15 @@ final class Monitor {
             cpu = usage
             add(usage.total, to: &cpuHistory)
         }
-        memory = MemoryReader.read()
+        let memory = MemoryReader.read()
+        if self.memory != memory { self.memory = memory }
         if let usage = networkReader.read() {
             network = usage
             add(usage.download, to: &downloadHistory)
             add(usage.upload, to: &uploadHistory)
         }
-        battery = BatteryReader.read()
+        let battery = BatteryReader.read()
+        if self.battery != battery { self.battery = battery }
         onUpdate?()
     }
 
@@ -98,7 +103,7 @@ final class Monitor {
             while !Task.isCancelled {
                 guard let self else { return }
                 await action(self)
-                try? await Task.sleep(for: .seconds(seconds))
+                try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(seconds * 0.1))
             }
         }
     }
