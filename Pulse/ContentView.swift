@@ -22,6 +22,11 @@ struct ContentView: View {
                     .entrance(0, isShown: panel.isShown)
                     .transition(.opacity)
             }
+            ForEach(monitor.leaks.prefix(2)) { leak in
+                LeakBanner(leak: leak) { monitor.hide(leak) }
+                    .entrance(0, isShown: panel.isShown)
+                    .transition(.opacity)
+            }
             card(
                 .cpu, tr("Procesor", "Processor"), icon: "cpu", color: .blue, value: Format.percent(monitor.cpu?.total),
                 valueColor: .load(monitor.cpu?.total ?? 0, normal: .primary)
@@ -112,6 +117,7 @@ struct ContentView: View {
                 .entrance(6, isShown: panel.isShown)
         }
         .animation(.spring(duration: 0.42, bounce: 0.22), value: updater.available)
+        .animation(.spring(duration: 0.42, bounce: 0.22), value: monitor.leaks.map(\.key))
         .padding(12)
         .frame(width: 340)
         .background(PanelBackground())
@@ -163,7 +169,7 @@ struct ContentView: View {
                 .fixedSize()
             }
             Divider()
-            switchRow(tr("Alerty o obciążeniu, dysku i baterii", "Load, disk and battery alerts"), isOn: $alerts.isEnabled)
+            switchRow(tr("Alerty o obciążeniu, wyciekach, dysku i baterii", "Load, leak, disk and battery alerts"), isOn: $alerts.isEnabled)
             if alerts.isEnabled, alerts.isBlocked {
                 warning(tr("Powiadomienia są wyłączone. Otwórz ustawienia", "Notifications are off. Open settings"), action: alerts.openSettings)
             }

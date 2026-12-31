@@ -41,6 +41,7 @@ final class PulseApp: NSObject, NSApplicationDelegate {
             updateTitle()
             alerts.check(monitor)
         }
+        monitor.onLeak = { [weak self] in self?.alerts.report($0) }
         alerts.start()
         updater.start()
         hotKey.start { [weak self] in self?.togglePanel() }

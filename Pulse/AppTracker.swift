@@ -29,8 +29,9 @@ actor AppTracker {
     private var previous: [ProcessKey: Double] = [:]
     private var previousTime: UInt64?
     private var wasOnBattery = false
+    private var detector = LeakDetector()
 
-    func update(onBattery: Bool) -> [AppEnergy] {
+    func update(onBattery: Bool) -> (energy: [AppEnergy], leaks: [MemoryLeak]) {
         let samples = Self.scan()
         let now = mach_absolute_time()
         for sample in samples where apps[sample.key] == nil { apps[sample.key] = Self.app(of: sample.key.pid) }
@@ -45,11 +46,17 @@ actor AppTracker {
         ledger.add(used, on: Calendar.current.startOfDay(for: .now))
         if !used.isEmpty, let data = try? JSONEncoder().encode(ledger) { UserDefaults.standard.set(data, forKey: Self.ledgerKey) }
 
+        let bytes = Dictionary(samples.map { ($0.key, $0.bytes) }, uniquingKeysWith: { first, _ in first })
+        let leaks = detector.add(bytes, at: ProcessInfo.processInfo.systemUptime).compactMap { key, leak -> MemoryLeak? in
+            guard let app = apps[key], let now = bytes[key] else { return nil }
+            return MemoryLeak(key: key, app: app, grown: leak.grown, bytes: now, minutes: leak.minutes)
+        }
+
         previous = current
         previousTime = now
         wasOnBattery = onBattery
         apps = apps.filter { current[$0.key] != nil }
-        return ledger.top(5)
+        return (ledger.top(5), leaks.sorted { $0.grown > $1.grown })
     }
 
     private static func scan() -> [ProcessSample] {

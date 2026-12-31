@@ -25,6 +25,10 @@ enum Format {
         return value >= 1_000_000 ? number(value / 1_000_000) + " MB/s" : number(value / 1_000) + " KB/s"
     }
 
+    static func duration(_ minutes: Int) -> String {
+        minutes < 60 ? "\(minutes) min" : minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+    }
+
     static func number(_ value: Double, decimals: Int = 1) -> String {
         value.formatted(.number.precision(.fractionLength(decimals)).locale(Settings.shared.language.locale))
     }

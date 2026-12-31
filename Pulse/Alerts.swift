@@ -36,6 +36,20 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    func report(_ leak: MemoryLeak) {
+        guard isEnabled else { return }
+        let content = UNMutableNotificationContent()
+        let grown = Format.processMemory(leak.grown), time = Format.duration(leak.minutes)
+        content.title = tr("\(leak.app.name): możliwy wyciek pamięci", "\(leak.app.name): possible memory leak")
+        content.body = tr(
+            "Zajmuje coraz więcej pamięci: +\(grown) w \(time). Otwórz Pulse, żeby zobaczyć szczegóły.",
+            "It keeps using more memory: +\(grown) in \(time). Open Pulse to see the details."
+        )
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "leak-\(leak.key.pid)", content: content, trigger: nil)
+        Task { try? await UNUserNotificationCenter.current().add(request) }
+    }
+
     func refreshPermission() {
         Task {
             let settings = await UNUserNotificationCenter.current().notificationSettings()

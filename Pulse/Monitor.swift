@@ -12,12 +12,16 @@ final class Monitor {
     private(set) var processes: [ProcessUsage]?
     private(set) var memoryProcesses: [ProcessMemory]?
     private(set) var batteryApps: [AppEnergy] = []
+    private(set) var leaks: [MemoryLeak] = []
 
     private(set) var cpuHistory: [ChartPoint] = []
     private(set) var downloadHistory: [ChartPoint] = []
     private(set) var uploadHistory: [ChartPoint] = []
 
     @ObservationIgnored var onUpdate: (() -> Void)?
+    @ObservationIgnored var onLeak: ((MemoryLeak) -> Void)?
+    @ObservationIgnored private var reportedLeaks: Set<ProcessKey> = []
+    @ObservationIgnored private var hiddenLeaks: Set<ProcessKey> = []
 
     @ObservationIgnored private let cpuReader = CPUReader()
     @ObservationIgnored private let networkReader = NetworkReader()
@@ -80,8 +84,20 @@ final class Monitor {
 
     private func trackApps() async {
         let onBattery = BatteryReader.read().map { !$0.isPluggedIn } ?? false
-        let apps = await tracker.update(onBattery: onBattery)
-        if apps != batteryApps { batteryApps = apps }
+        let result = await tracker.update(onBattery: onBattery)
+        if result.energy != batteryApps { batteryApps = result.energy }
+
+        let visible = result.leaks.filter { !hiddenLeaks.contains($0.key) }
+        if visible != leaks { leaks = visible }
+        for leak in visible where reportedLeaks.insert(leak.key).inserted { onLeak?(leak) }
+        let current = Set(result.leaks.map(\.key))
+        reportedLeaks.formIntersection(current)
+        hiddenLeaks.formIntersection(current)
+    }
+
+    func hide(_ leak: MemoryLeak) {
+        hiddenLeaks.insert(leak.key)
+        leaks.removeAll { $0.key == leak.key }
     }
 
     private func readBasics() {
