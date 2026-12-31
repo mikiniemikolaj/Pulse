@@ -94,6 +94,17 @@ struct ContentView: View {
                     }
                     DetailRow(label: tr("Maksymalna pojemność", "Maximum capacity"), value: monitor.batteryCapacity ?? "—")
                     DetailRow(label: tr("Cykle", "Cycles"), value: battery.cycles.map(String.init) ?? "—")
+                    Divider()
+                    Text(tr("Pożeracze baterii dzisiaj", "Battery hogs today"))
+                        .font(.system(size: 12, weight: .medium))
+                    if monitor.batteryApps.isEmpty {
+                        Text(tr("Lista pojawi się po chwili pracy na baterii", "The list appears after some time on battery"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        processList(monitor.batteryApps) { DetailRow(label: $0.name, value: Format.percent($0.share)) }
+                            .help(tr("Udział w energii, którą procesor zużył na Twoje aplikacje podczas pracy na baterii", "Share of the processor energy used by your apps while on battery"))
+                    }
                 }
             }
             settingsCard

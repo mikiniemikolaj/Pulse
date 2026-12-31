@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 import Testing
 
 struct CPUTests {
@@ -73,6 +74,40 @@ struct NetworkTests {
             seconds: 1
         )
         #expect(usage == NetworkUsage(download: 0, upload: 0))
+    }
+}
+
+struct EnergyTests {
+    private let day = Date(timeIntervalSince1970: 0)
+
+    @Test func dzieliEnergięMiędzyAplikacje() {
+        var ledger = EnergyLedger()
+        ledger.add(["Safari": 30, "Xcode": 40], on: day)
+        ledger.add(["Safari": 30, "Notatki": 0.5], on: day)
+        let top = ledger.top(5)
+        #expect(top.map(\.name) == ["Safari", "Xcode"])
+        #expect(top[0].share.rounded() == 60)
+    }
+
+    @Test func nowyDzieńZaczynaOdZera() {
+        var ledger = EnergyLedger()
+        ledger.add(["Safari": 30], on: day)
+        ledger.add([:], on: day.addingTimeInterval(86_400))
+        #expect(ledger.top(5).isEmpty)
+    }
+
+    @Test func liczyTylkoZnaneINoweProcesy() {
+        let a = ProcessKey(pid: 1, started: 10), b = ProcessKey(pid: 2, started: 10), c = ProcessKey(pid: 3, started: 90)
+        let growth = EnergyLedger.growth(from: [a: 5], to: [a: 7, b: 100, c: 1], since: 50)
+        #expect(growth == [a: 2, c: 1])
+    }
+
+    @Test(arguments: [
+        ("/Applications/Google Chrome.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper", "Google Chrome"),
+        ("/usr/local/mysql/bin/mysqld", "mysqld"),
+    ])
+    func łączyProcesyWAplikację(path: String, name: String) {
+        #expect(AppTracker.appName(path: path) == name)
     }
 }
 

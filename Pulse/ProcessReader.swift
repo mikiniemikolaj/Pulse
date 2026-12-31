@@ -51,10 +51,8 @@ actor ProcessReader {
     }
 
     private func ownMemory() -> [Int32: UInt64] {
-        var pids = [Int32](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
-        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
         var result: [Int32: UInt64] = [:]
-        for pid in pids.prefix(Int(max(count, 0))) where pid > 0 {
+        for pid in Self.pids() {
             var info = rusage_info_v0()
             let status = withUnsafeMutablePointer(to: &info) {
                 $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V0, $0) }
@@ -65,9 +63,19 @@ actor ProcessReader {
     }
 
     private func name(of pid: Int32) -> String? {
+        Self.path(of: pid)?.split(separator: "/").last.map(String.init)
+    }
+
+    static func pids() -> [Int32] {
+        var pids = [Int32](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
+        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
+        return pids.prefix(Int(max(count, 0))).filter { $0 > 0 }
+    }
+
+    static func path(of pid: Int32) -> String? {
         var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
-        return String(cString: path).split(separator: "/").last.map(String.init)
+        return String(cString: path)
     }
 
     static func growth(from old: [Int32: Double], to new: [Int32: Double]) -> [Int32: Double] {

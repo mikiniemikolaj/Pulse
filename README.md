@@ -11,6 +11,7 @@ Mała aplikacja w pasku menu macOS, która pokazuje, co dzieje się z Twoim Maki
 - **Procesor:** użycie, wykres z ostatnich dwóch minut, obciążenie każdego rdzenia i pięć najbardziej zajętych procesów.
 - **Pamięć RAM:** podział taki jak w Monitorze aktywności i pięć procesów, które zajmują najwięcej.
 - **Dysk, sieć i bateria:** wolne miejsce, prędkość pobierania i wysyłania, stan baterii i liczba cykli.
+- **Pożeracze baterii:** aplikacje, które dzisiaj zużyły najwięcej energii procesora podczas pracy na baterii.
 - **Wykresy:** po najechaniu myszką pokazują wartość i to, ile sekund temu była zmierzona.
 - **Alerty:** powiadomienie przy długim wysokim obciążeniu procesora, braku pamięci, pełnym dysku i słabej baterii.
 - **Ustawienia:** co widać w pasku menu, jak często odświeżać dane, język polski albo angielski, uruchamianie przy logowaniu.
@@ -40,6 +41,7 @@ ditto /tmp/pulse-build/Build/Products/Release/Pulse.app /Applications/Pulse.app
 | Sieć | 64-bitowe liczniki interfejsów Wi-Fi i Ethernet | `netstat` |
 | Bateria | IOKit i `system_profiler` | `pmset` |
 | Procesy | `ps` (procesor) i `top` (pamięć) | `top` |
+| Energia aplikacji | liczniki jądra dla Twoich procesów, bez procesów systemowych innych użytkowników | |
 
 Użycie procesora przez proces liczy się tak jak w Monitorze aktywności: 100% to jeden w pełni zajęty rdzeń.
 

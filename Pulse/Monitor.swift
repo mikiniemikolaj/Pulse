@@ -11,6 +11,7 @@ final class Monitor {
     private(set) var batteryCapacity: String?
     private(set) var processes: [ProcessUsage]?
     private(set) var memoryProcesses: [ProcessMemory]?
+    private(set) var batteryApps: [AppEnergy] = []
 
     private(set) var cpuHistory: [ChartPoint] = []
     private(set) var downloadHistory: [ChartPoint] = []
@@ -20,6 +21,7 @@ final class Monitor {
 
     @ObservationIgnored private let cpuReader = CPUReader()
     @ObservationIgnored private let networkReader = NetworkReader()
+    @ObservationIgnored private let tracker = AppTracker()
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private var panelOpen = false
     @ObservationIgnored var screenIsAsleep = false {
@@ -42,6 +44,7 @@ final class Monitor {
         tasks = [
             every(interval) { $0.readBasics() },
             every(panelOpen ? 10 : 60) { $0.disk = await DiskReader.current() },
+            every(panelOpen ? 10 : 60) { await $0.trackApps() },
         ]
         guard panelOpen else { return }
 
@@ -73,6 +76,12 @@ final class Monitor {
             if let top = await reader.topMemory(5), !Task.isCancelled { memoryProcesses = top }
             try? await Task.sleep(for: .seconds(5))
         }
+    }
+
+    private func trackApps() async {
+        let onBattery = BatteryReader.read().map { !$0.isPluggedIn } ?? false
+        let apps = await tracker.update(onBattery: onBattery)
+        if apps != batteryApps { batteryApps = apps }
     }
 
     private func readBasics() {
